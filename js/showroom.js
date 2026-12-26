@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadCar, liveryMaterial, finishOf, liveryGlow } from './cars.js';
-import { CARS, carById, strengthBars } from './carspec.js';
+import { MACHINES, CAR, carById } from './carspec.js';
 import { LIVERIES, FINISHES } from './data.js';
 import { PARTS, partById, buildInside, V } from './cutaway.js';
 
@@ -30,9 +30,15 @@ function studioEnv(renderer) {
   return rt;
 }
 
+const NOTES = {
+  car: 'Every team races this car, in its own colours.',
+  boat: 'For the water leg of the Detroit relay.',
+  air: 'For the air leg of the Detroit relay.',
+};
+
 export function openShowroom(ctx, opts = {}) {
   const { S, show, save } = ctx;
-  let id = opts.id || S.settings.car || 'falcon';
+  let id = opts.id || CAR;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const lite = !!opts.lite;
   const team = () => S.team || ctx.team();
@@ -67,10 +73,9 @@ export function openShowroom(ctx, opts = {}) {
           <div class="more"><p>${esc(p.how)}</p><p class="fact">${esc(p.fact)}</p></div></li>`).join('')}</ol>
       </div>
       <div class="sr-pane" data-pane="car">`}
-      <div class="sr-nav"><button type="button" class="chip" data-sr="prev" aria-label="Previous car">‹</button><div><div class="sub" id="srNo"></div><h2 id="srName"></h2></div><button type="button" class="chip" data-sr="next" aria-label="Next car">›</button></div>
+      <div class="sr-nav"><button type="button" class="chip" data-sr="prev" aria-label="Previous machine">‹</button><div><div class="sub" id="srNo"></div><h2 id="srName"></h2></div><button type="button" class="chip" data-sr="next" aria-label="Next machine">›</button></div>
       <p class="lede" id="srLine"></p>
-      <div class="sr-bars" id="srBars"></div>
-      <p class="note">Every car has the same overall pace: what one gains on the straights it gives back in the corners or under braking.</p>
+      <p class="note" id="srNote"></p>
       <div class="sub">Your colours</div>
       <div class="sr-cols">
         ${[['srC1', 'srH1', 'Main'], ['srC2', 'srH2', 'Accent'], ['srG', 'srHG', 'Lights']].map(([c, h, n]) => `<div class="sr-col"><label><input type="color" id="${c}"><span>${n}</span></label><input class="hex" id="${h}" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" aria-label="${n} colour code, like #1267F4"></div>`).join('')}
@@ -121,7 +126,7 @@ export function openShowroom(ctx, opts = {}) {
   });
 
   let car = null, alive = true, cut = 0, token = 0, inside = null, sel = null, fly = null, tour = null;
-  const body = new THREE.Group(), wheels = [];
+  const body = new THREE.Group(), wheels = [], rotors = [];
   const C = new THREE.Color();
   function paint() {
     if (!car) return;
@@ -138,7 +143,7 @@ export function openShowroom(ctx, opts = {}) {
     if (!alive || my !== token || !m) return;
     if (car) { scene.remove(car); car.traverse((o) => { if (o.isMesh && o.geometry !== undefined && !o.userData.shared) o.geometry.dispose(); }); }
     if (inside) { scene.remove(inside.group); inside.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose?.(); } }); }
-    car = new THREE.Group(); car.userData.ims = []; wheels.length = 0;
+    car = new THREE.Group(); car.userData.ims = []; wheels.length = 0; rotors.length = 0;
     body.clear(); car.add(body);
     const hubs = {};
     for (const p of m.lods[lite ? 1 : 0]) {
@@ -149,10 +154,11 @@ export function openShowroom(ctx, opts = {}) {
       im.setMatrixAt(0, p.local); im.castShadow = !p.glass; im.frustumCulled = false;
       car.userData.ims.push(im);
       if (p.wheel) { const w = new THREE.Group(); w.add(im); car.add(w); wheels.push({ g: w, side: Math.sign(p.hub.z) || 1, front: p.wheel[0] === 'F' }); hubs[p.wheel] = p.hub.clone(); continue; }
+      if (p.prop) { const r = new THREE.Group(); r.position.copy(p.hub); im.setMatrixAt(0, p.pre); r.add(im); body.add(r); rotors.push({ r, dir: p.prop }); continue; }
       body.add(im);
       if (!p.glass) { const gm = new THREE.Mesh(geo, ghost); gm.applyMatrix4(p.local); gm.userData.shared = true; gm.renderOrder = 2; body.add(gm); }
     }
-    inside = buildInside(hubs, lite); scene.add(inside.group);
+    inside = carById(id).kind === 'car' ? buildInside(hubs, lite) : null; if (inside) scene.add(inside.group);
     scene.add(car); paint(); applyCut();
   }
   // 0: the whole car. Up to 45: the paint fades to glass and the parts inside show through.
@@ -200,7 +206,7 @@ export function openShowroom(ctx, opts = {}) {
     const x = xr();
     for (const [p, el] of pins) {
       // outside parts on the whole car, inside ones once you can see in; the chosen part always
-      let on = p.id === sel || (p.inside ? x > 0.5 : x < 0.25);
+      let on = !!inside && (p.id === sel || (p.inside ? x > 0.5 : x < 0.25));
       if (on) {
         pinAt(p, P).project(cam);
         const px = (P.x * 0.5 + 0.5) * w, py = (-P.y * 0.5 + 0.5) * h;
@@ -239,15 +245,16 @@ export function openShowroom(ctx, opts = {}) {
   }
 
   function info() {
-    const c = carById(id), i = CARS.indexOf(c);
+    const c = carById(id), i = MACHINES.indexOf(c), car1 = c.kind === 'car';
     sh.querySelector('#srNo').textContent = `AGP-${String(i + 1).padStart(2, '0')}`;
     sh.querySelector('#srName').textContent = c.name;
     sh.querySelector('#srLine').textContent = c.line;
-    sh.querySelector('#srBars').innerHTML = strengthBars(id).map(([k, v]) => `<div><span>${k}</span><i><u style="width:${v}%"></u></i></div>`).join('');
+    sh.querySelector('#srNote').textContent = NOTES[c.kind];
+    // only the car comes apart
+    sh.querySelector('.sr-cut').hidden = !car1; const tab = sh.querySelector('[data-tab="inside"]'); if (tab) { tab.hidden = !car1; if (!car1) setTab('car'); }
     sh.querySelector('#srOwn1').style.background = c.c1; sh.querySelector('#srOwn2').style.background = c.c2;
-    const mine = (S.settings.car || 'falcon') === id;
     // one tap moves on: with a next step it takes this car there; from the garage it picks the car and closes
-    const pick = sh.querySelector('#srPick'); if (pick) pick.textContent = opts.onward ? `${opts.onward.label} →` : mine ? 'Done' : `Race the ${c.name}`;
+    const pick = sh.querySelector('#srPick'); if (pick) pick.textContent = opts.onward ? `${opts.onward.label} →` : 'Done';
     syncCols();
   }
   function syncCols(skip) {
@@ -288,8 +295,8 @@ export function openShowroom(ctx, opts = {}) {
     if (k === 'rand') { change(randomCols()); syncCols(); paint(); }
     if (k === 'undo' && undo.length) { setCols(undo.pop()); syncCols(); paint(); }
     if (k === 'light') { night = !night; lightUp(); }
-    if (k === 'prev' || k === 'next') { const i = CARS.findIndex((c) => c.id === id); id = CARS[(i + (k === 'next' ? 1 : CARS.length - 1)) % CARS.length].id; info(); load(); }
-    if (k === 'pick') { opts.pick?.(id); if (opts.onward) after = opts.onward.go; close(); }
+    if (k === 'prev' || k === 'next') { const i = MACHINES.findIndex((c) => c.id === id); id = MACHINES[(i + (k === 'next' ? 1 : MACHINES.length - 1)) % MACHINES.length].id; stopTour(); sel = null; cut = 0; slider.value = 0; info(); load(); }
+    if (k === 'pick') { if (opts.onward) after = opts.onward.go; close(); }
     if (k === 'back') close();
     if (k === 'wnext') { after = W.next; close(); }
   };
@@ -334,6 +341,7 @@ export function openShowroom(ctx, opts = {}) {
       if (w / h < 0.9) cam.position.setLength(9.4);
     }
     const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+    for (const q of rotors) q.r.rotation.y += q.dir * dt * 5;
     if (fly) {
       fly.k = Math.min(1, fly.k + dt / 1.1);
       const e = fly.k * fly.k * (3 - 2 * fly.k);

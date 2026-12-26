@@ -1,0 +1,319 @@
+part,group,material,length_mm,width_mm,height_mm,centre_x_mm,centre_y_mm,centre_z_mm
+Aerial,Details,Black satin,45.4,6.0,82.7,-440.0,0.0,1100.0
+Battery case,Mechanical,Dark metal,470.0,320.0,43.0,565.0,0.0,96.5
+Belt buckle,Interior,Steel,70.1,60.0,58.5,441.5,0.0,325.0
+Bonnet latches,Details,Black,12.8,450.3,7.2,1655.1,0.0,719.5
+Bonnet shut lines,Details,Black,1027.6,814.5,309.9,1913.3,0.0,586.3
+Bonnet vent,Details,Black,25.7,84.0,3.8,1545.1,0.0,742.3
+Brake duct,Mechanical,Black,190.0,1160.0,3.5,1975.0,0.0,50.3
+Brake duct bar 0,Mechanical,Dark metal,4.0,1130.0,3.5,1902.0,0.0,48.3
+Brake duct bar 1,Mechanical,Dark metal,4.0,1130.0,3.5,1921.0,0.0,48.3
+Brake duct bar 2,Mechanical,Dark metal,4.0,1130.0,3.5,1940.0,0.0,48.3
+Brake duct bar 3,Mechanical,Dark metal,4.0,1130.0,3.5,1959.0,0.0,48.3
+Brake duct bar 4,Mechanical,Dark metal,4.0,1130.0,3.5,1978.0,0.0,48.3
+Brake duct bar 5,Mechanical,Dark metal,4.0,1130.0,3.5,1997.0,0.0,48.3
+Brake duct bar 6,Mechanical,Dark metal,4.0,1130.0,3.5,2016.0,0.0,48.3
+Brake duct bar 7,Mechanical,Dark metal,4.0,1130.0,3.5,2035.0,0.0,48.3
+Brake duct bar 8,Mechanical,Dark metal,4.0,1130.0,3.5,2054.0,0.0,48.3
+Cam cover,Mechanical,Red anodised,520.0,617.7,157.5,-500.0,0.0,580.0
+Canopy glass,Canopy,Glass,1355.7,796.0,338.0,642.8,0.0,923.0
+Canopy pillar,Canopy,Black satin,28.9,763.1,143.6,761.5,0.0,864.3
+Canopy rear frame,Canopy,Black satin,26.0,726.7,156.7,-35.0,0.0,963.5
+Canopy roof,Canopy,Black satin,809.4,564.8,171.7,369.7,0.0,1014.1
+Canopy sill,Canopy,Black satin,1373.5,831.4,152.1,649.2,0.0,823.4
+Centre honeycomb,Details,Black satin,8.0,431.1,182.8,-1946.0,3.6,426.3
+Centre mesh frame,Details,Black satin,24.0,464.0,205.0,-1954.0,0.0,427.5
+Charge pipe,Mechanical,Steel,356.4,1558.3,161.2,2096.4,0.0,324.9
+Charge pipe clamp 16,Mechanical,Dark metal,84.2,953.1,84.6,2222.3,0.0,291.9
+Charge pipe clamp 24,Mechanical,Red anodised,86.0,1168.5,91.3,2188.0,0.0,307.3
+Charge pipe clamp 26,Mechanical,Black satin,83.8,1218.5,91.2,2176.0,0.0,312.2
+Charge pipe clamp 28,Mechanical,Red anodised,81.0,1268.1,91.1,2162.4,0.0,317.5
+Charge pipe clamp 30,Mechanical,Black satin,78.1,1315.6,92.0,2146.9,0.0,323.1
+Charge pipe clamp 32,Mechanical,Red anodised,74.8,1353.6,90.9,2131.6,0.0,328.4
+Charge pipe clamp 39,Mechanical,Dark metal,58.2,1473.7,90.1,2066.6,0.0,348.3
+Charge pipe clamp 8,Mechanical,Dark metal,76.3,730.1,76.1,2236.9,0.0,286.2
+Corner bolts,Details,Dark metal,32.3,1902.6,202.5,-1950.3,0.0,374.9
+Crash structure,Mechanical,Carbon,530.0,340.0,160.0,1915.0,0.0,280.0
+Dash,Interior,Black satin,133.8,746.3,207.8,1032.9,-0.0,662.5
+Dash face,Interior,Carbon,67.7,380.0,124.8,1027.0,0.0,662.4
+Deck latches,Details,Black,780.4,1014.0,79.1,560.1,0.0,794.2
+Deck shut lines,Details,Black,854.5,1401.2,215.6,325.1,0.0,779.3
+Deck triangle intake,Details,Black,266.7,1007.4,33.4,-1035.2,0.0,891.7
+Diffuser,Details,Carbon,525.7,1660.4,168.4,-1811.6,0.0,139.3
+Diffuser end box,Details,Black satin,338.7,1700.0,254.9,-1970.1,0.0,162.5
+Diffuser strake 0.115,Details,Carbon,483.1,238.0,182.4,-1863.3,0.0,126.2
+Diffuser strake 0.29,Details,Carbon,483.1,588.0,182.4,-1863.3,0.0,126.2
+Diffuser strake 0.59,Details,Carbon,483.1,1188.0,182.4,-1863.3,0.0,126.2
+Diffuser upper,Details,Carbon,170.0,1636.8,159.5,-1985.0,0.0,165.0
+Door shut lines,Details,Black,680.6,1390.0,267.6,520.0,0.0,535.9
+Door vent,Details,Black,117.5,1323.5,68.9,75.0,0.0,507.4
+Elbow band 12,Mechanical,Black satin,86.9,1580.0,144.6,-411.2,0.0,698.0
+Elbow band 22,Mechanical,Black satin,104.6,1705.6,124.5,-514.0,0.0,659.6
+Elbow band 32,Mechanical,Black satin,145.8,1796.0,31.1,-564.8,0.0,556.1
+Elbow band 44,Mechanical,Steel,110.6,1820.7,99.0,-501.8,0.0,416.8
+Elbow band 46,Mechanical,Steel,102.0,1820.7,105.0,-485.1,0.0,399.2
+Elbow band 58,Mechanical,Black satin,31.3,1812.4,119.0,-363.6,0.0,332.0
+Elbow band 70,Mechanical,Black satin,7.8,1794.8,108.0,-217.9,0.0,314.3
+Electric motor,Mechanical,Steel,340.0,220.0,220.0,-1030.0,0.0,520.0
+Engine block,Mechanical,Dark metal,540.0,470.8,450.0,-510.0,-0.0,375.0
+Engine cover,Body,Burgundy satin,1909.5,1129.4,469.9,-999.5,0.0,852.3
+Engine cover lines,Details,Black,1464.6,1100.1,382.1,-1030.0,0.0,886.3
+Engine louvre 1,Details,Black satin,50.0,360.8,13.2,-1410.0,0.0,900.2
+Engine louvre 2,Details,Black satin,50.0,420.8,12.8,-1476.0,0.0,870.2
+Engine louvre 3,Details,Black satin,50.0,480.8,12.3,-1542.0,0.0,839.5
+Engine louvre 4,Details,Black satin,50.0,540.8,11.9,-1608.0,0.0,807.6
+Engine louvre 5,Details,Black satin,50.0,600.8,11.9,-1674.0,0.0,774.5
+Exhaust header 0,Mechanical,Steel,609.9,821.5,156.7,-596.1,0.0,359.4
+Exhaust header 1,Mechanical,Steel,495.1,821.6,156.7,-653.7,0.0,359.4
+Exhaust header 2,Mechanical,Steel,380.5,821.7,156.7,-711.5,0.0,359.4
+Exhaust header 3,Mechanical,Steel,266.3,821.4,156.6,-769.4,0.0,359.5
+Exhaust shroud,Details,Dark metal,145.0,1004.0,128.0,-1912.5,0.0,325.0
+Exhaust tip,Details,Steel,200.0,968.0,92.0,-1900.0,0.0,325.0
+Fender hatch,Details,Black,266.8,1797.0,78.8,1570.1,0.0,748.4
+Fender leg,Body,Burgundy satin,379.0,2079.5,538.9,905.4,0.0,304.4
+Fender louvre,Details,Black,25.7,1790.0,6.3,1405.1,0.0,792.0
+Fender shut lines,Details,Black,1098.5,1952.9,552.2,1548.3,0.0,530.7
+Firewall,Mechanical,Carbon,20.0,940.0,941.9,-130.0,0.0,600.9
+Flank bolts,Details,Dark metal,512.7,2076.7,542.4,-700.1,0.0,335.1
+Flank fasteners,Details,Dark metal,832.5,1375.1,247.7,390.1,0.0,537.6
+Flank gills,Details,Black,200.3,2076.0,89.0,-879.9,0.0,533.1
+Flank intake,Details,Black,163.8,1275.0,51.5,710.1,0.0,565.9
+Flank lines,Details,Black,568.0,2084.4,274.4,-736.0,0.0,335.1
+Floor,Mechanical,Carbon,2061.5,1669.8,171.7,49.4,0.0,137.9
+Floor fasteners,Details,Steel,2912.6,1612.2,112.9,549.8,0.0,104.8
+Floor fence inner,Mechanical,Black satin,1550.0,536.0,33.0,-155.0,0.0,41.5
+Floor fence outer,Mechanical,Black satin,1550.0,1347.4,25.8,-155.0,0.0,45.1
+Floor nose,Mechanical,Carbon,1030.0,1278.7,10.0,1605.0,0.0,55.0
+Floor panel lines,Details,Black,2652.3,1646.2,3.4,376.1,0.0,51.0
+Floor rail,Mechanical,Carbon,570.0,1178.1,14.0,-1275.0,0.0,63.0
+Floor tail,Mechanical,Carbon,230.0,359.2,10.0,-1105.0,0.0,57.0
+Front arch liner,Mechanical,Black,769.7,2010.0,516.7,1400.0,0.0,466.7
+Front ball joint 0.21,Mechanical,Steel,42.9,1654.0,36.0,1400.0,0.0,205.0
+Front ball joint 0.46,Mechanical,Steel,42.9,1654.0,36.0,1400.0,0.0,455.0
+Front bulkhead,Mechanical,Carbon,30.0,660.0,479.7,1635.0,0.0,380.0
+Front canard,Details,Black satin,168.7,2106.7,239.3,1959.8,0.0,335.3
+Front clip,Body,Burgundy satin,1570.5,2123.3,413.8,1681.2,-0.0,599.9
+Front damper body,Mechanical,Dark metal,48.0,1233.1,239.4,1420.0,0.0,505.5
+Front damper rod,Mechanical,Steel,20.0,1504.8,202.7,1420.0,0.0,325.0
+Front drive shaft,Mechanical,Steel,34.0,1690.0,33.1,1400.0,0.0,340.0
+Front fasteners,Details,Dark metal,1442.2,1832.3,329.8,1665.1,0.0,627.8
+Front left barrel,Wheels,Wheel black,516.0,273.0,516.0,1400.0,911.0,340.0
+Front left bell,Wheels,Dark metal,170.0,40.0,170.0,1400.0,915.0,340.0
+Front left caliper,Mechanical,Red anodised,137.0,72.0,159.6,1255.7,905.0,433.3
+Front left disc,Wheels,Disc,388.0,24.0,388.0,1400.0,905.0,340.0
+Front left disc holes,Wheels,Black,354.3,0.0,353.5,1400.0,917.6,340.0
+Front left hub,Wheels,Wheel black,132.0,66.0,132.0,1400.0,980.5,340.0
+Front left nut,Wheels,Dark metal,42.0,24.0,36.4,1400.0,1009.5,340.0
+Front left sipes,Wheels,Black,681.2,261.0,681.2,1400.0,905.0,340.0
+Front left spokes,Wheels,Wheel black,485.0,84.0,480.2,1400.0,997.5,340.0
+Front left tyre,Wheels,Rubber,680.0,285.0,680.0,1400.0,905.0,340.0
+Front right barrel,Wheels,Wheel black,516.0,273.0,516.0,1400.0,-911.0,340.0
+Front right bell,Wheels,Dark metal,170.0,40.0,170.0,1400.0,-915.0,340.0
+Front right caliper,Mechanical,Red anodised,137.0,72.0,159.6,1255.7,-905.0,433.3
+Front right disc,Wheels,Disc,388.0,24.0,388.0,1400.0,-905.0,340.0
+Front right disc holes,Wheels,Black,354.3,0.0,353.5,1400.0,-917.6,340.0
+Front right hub,Wheels,Wheel black,132.0,66.0,132.0,1400.0,-980.5,340.0
+Front right nut,Wheels,Dark metal,42.0,24.0,36.4,1400.0,-1009.5,340.0
+Front right sipes,Wheels,Black,681.2,261.0,681.2,1400.0,-905.0,340.0
+Front right spokes,Wheels,Wheel black,485.0,84.0,480.2,1400.0,-997.5,340.0
+Front right tyre,Wheels,Rubber,680.0,285.0,680.0,1400.0,-905.0,340.0
+Front spring,Mechanical,Red anodised,81.6,1432.9,269.5,1419.7,0.0,421.8
+Front subframe,Mechanical,Steel,474.2,591.7,51.2,1885.0,0.0,210.0
+Front subframe upper,Mechanical,Steel,479.6,571.8,169.9,1885.0,0.0,450.0
+Front toe link,Mechanical,Steel,16.0,1630.0,15.6,1510.0,-0.0,320.0
+Front upright,Mechanical,Dark metal,136.0,1660.0,300.0,1400.0,0.0,330.0
+Front wishbone 0.21 -0.16,Mechanical,Dark metal,183.3,1619.2,39.4,1320.0,-0.0,212.5
+Front wishbone 0.21 0.16,Mechanical,Dark metal,183.3,1619.2,39.4,1480.0,-0.0,212.5
+Front wishbone 0.46 -0.16,Mechanical,Dark metal,183.3,1619.2,44.3,1320.0,-0.0,465.0
+Front wishbone 0.46 0.16,Mechanical,Dark metal,183.3,1619.2,44.3,1480.0,-0.0,465.0
+Gearbox,Mechanical,Dark metal,840.0,334.3,280.0,-1200.0,0.0,300.0
+Haunch fasteners,Details,Dark metal,962.4,1912.6,222.0,-1375.0,0.0,784.1
+Haunch shut lines,Details,Black,604.7,2004.7,132.2,-1400.0,0.0,826.4
+Haunch slot,Details,Black,590.5,1326.9,143.7,-1425.3,0.0,812.3
+Headrest,Interior,Seat,60.0,179.4,110.0,12.0,0.0,885.0
+Hose ring 10,Mechanical,Disc,50.8,1777.6,60.1,-689.1,0.0,743.1
+Hose ring 17,Mechanical,Steel,62.9,1846.3,28.7,-709.9,0.0,692.4
+Hose ring 24,Mechanical,Disc,56.9,1874.0,42.0,-683.1,0.0,629.1
+Hose ring 3,Mechanical,Steel,42.7,1693.8,63.3,-627.3,0.0,762.2
+Hose ring 31,Mechanical,Steel,54.9,1885.2,44.5,-638.4,0.0,567.8
+Hose ring 38,Mechanical,Disc,54.9,1889.3,44.6,-595.4,0.0,510.4
+Hose ring 45,Mechanical,Steel,53.3,1888.4,46.8,-550.3,0.0,453.5
+Hose ring 52,Mechanical,Disc,52.0,1885.1,48.3,-502.0,0.0,398.6
+Hose ring 59,Mechanical,Steel,47.9,1879.2,52.2,-450.4,0.0,345.3
+Hose ring 66,Mechanical,Disc,40.7,1866.5,57.9,-394.2,0.0,302.2
+Hose ring 73,Mechanical,Steel,29.9,1845.1,62.4,-332.0,0.0,271.5
+Hose ring 80,Mechanical,Disc,21.7,1819.8,63.5,-264.0,0.0,255.5
+Hose ring 87,Mechanical,Steel,20.5,1792.0,63.3,-192.8,0.0,249.7
+Inner wheelhouse front,Mechanical,Black,860.0,890.0,539.6,1430.0,0.0,369.8
+Inner wheelhouse rear,Mechanical,Black,1080.0,1020.0,719.7,-1340.0,0.0,460.1
+Intake elbow,Mechanical,Hose,516.7,1812.6,507.8,-376.6,0.0,517.6
+Intake runner 0,Mechanical,Steel,44.0,423.0,101.7,-340.0,0.0,666.3
+Intake runner 1,Mechanical,Steel,44.0,423.0,101.7,-455.0,0.0,666.3
+Intake runner 2,Mechanical,Steel,44.0,423.0,101.7,-570.0,0.0,666.3
+Intake runner 3,Mechanical,Steel,44.0,423.0,101.7,-685.0,0.0,666.3
+Jaw,Body,Burgundy satin,490.6,2023.9,409.0,2079.7,0.0,292.5
+Lamp 1,Lights,Lamp,9.9,1207.1,25.6,2121.4,0.0,430.6
+Lamp 2,Lights,Lamp,9.9,1299.1,25.6,2102.0,0.0,434.5
+Lamp 3,Lights,Lamp,9.9,1391.1,25.6,2079.3,0.0,438.4
+Lamp 4,Lights,Lamp,9.9,1483.1,25.6,2053.1,0.0,442.3
+Lamp 5,Lights,Lamp,9.9,1575.1,25.6,2023.6,0.0,446.2
+Lamp 6,Lights,Lamp,9.9,1667.1,25.6,1990.7,0.0,450.1
+Lamp bezel 1,Details,Dark metal,38.2,1215.1,35.0,2105.2,0.0,430.6
+Lamp bezel 2,Details,Dark metal,38.2,1307.1,35.0,2085.8,0.0,434.5
+Lamp bezel 3,Details,Dark metal,38.2,1399.1,35.0,2063.1,0.0,438.4
+Lamp bezel 4,Details,Dark metal,38.2,1491.1,35.0,2037.0,0.0,442.3
+Lamp bezel 5,Details,Dark metal,38.2,1583.1,35.0,2007.5,0.0,446.2
+Lamp bezel 6,Details,Dark metal,38.2,1675.1,35.0,1974.6,0.0,450.1
+Lamp pod,Details,Black satin,221.1,1752.1,80.7,2017.0,0.0,441.4
+Lap belt,Interior,Red anodised,90.0,504.2,57.4,438.5,0.0,334.9
+Low lamp 1 ring 0.014,Details,Glass,13.0,1338.0,28.0,2261.5,0.0,125.0
+Low lamp 1 ring 0.034,Details,Black,10.0,1378.0,68.0,2260.0,0.0,125.0
+Low lamp 1 ring 0.04,Details,Disc,8.0,1390.0,80.0,2259.0,0.0,125.0
+Low lamp 1 ring 0.047,Details,Black,24.0,1404.0,94.0,2247.0,0.0,125.0
+Low lamp 1 ring 0.058,Details,Black satin,96.0,1426.0,116.0,2203.0,0.0,125.0
+Low lamp 1 ring 0.06,Details,Dark metal,12.0,1430.0,120.0,2249.0,0.0,125.0
+Low lamp 2 ring 0.014,Details,Glass,13.0,1608.0,28.0,2191.5,0.0,125.0
+Low lamp 2 ring 0.034,Details,Black,10.0,1648.0,68.0,2190.0,0.0,125.0
+Low lamp 2 ring 0.04,Details,Disc,8.0,1660.0,80.0,2189.0,0.0,125.0
+Low lamp 2 ring 0.047,Details,Black,24.0,1674.0,94.0,2177.0,0.0,125.0
+Low lamp 2 ring 0.058,Details,Black satin,96.0,1696.0,116.0,2133.0,0.0,125.0
+Low lamp 2 ring 0.06,Details,Dark metal,12.0,1700.0,120.0,2179.0,0.0,125.0
+Main display,Interior,Screen,47.4,269.5,88.8,1009.5,0.0,669.5
+Mirror glass,Details,Disc,50.3,1477.7,46.8,743.0,0.0,882.9
+Mirror shell,Details,Black satin,134.4,1505.0,63.2,799.8,0.0,882.4
+Mirror stalk,Details,Black satin,92.3,1222.2,81.4,830.3,0.0,807.5
+Mouth liner,Details,Black,185.5,1840.0,411.5,1900.6,0.0,265.3
+Nose plate (blank),Details,Black satin,60.0,119.4,29.3,2196.0,-0.0,565.3
+Oil cooler,Mechanical,Dark metal,176.4,1520.0,90.0,-28.2,0.0,465.0
+Pedal 0,Interior,Steel,77.8,64.0,150.0,1460.0,85.0,295.0
+Pedal 1,Interior,Steel,77.8,90.0,150.0,1460.0,-85.0,295.0
+Pedal arm 0,Interior,Dark metal,104.5,20.0,113.0,1535.0,85.0,250.0
+Pedal arm 1,Interior,Dark metal,104.5,20.0,113.0,1535.0,-85.0,250.0
+Pipe bay back,Mechanical,Black,1730.2,1200.0,700.0,65.1,0.0,450.0
+Pipe bay floor,Mechanical,Black,1550.0,1570.0,15.0,25.0,0.0,67.5
+Pipe bundle clamp -0.02,Mechanical,Steel,14.0,1770.0,172.0,-27.0,0.0,286.0
+Pipe bundle clamp -0.055,Mechanical,Dark metal,14.0,1770.0,172.0,-62.0,0.0,286.0
+Pipe bundle clamp -0.1,Mechanical,Dark metal,14.0,1770.0,172.0,-107.0,0.0,286.0
+Pipe bundle clamp -0.135,Mechanical,Steel,14.0,1770.0,172.0,-142.0,0.0,286.0
+Plenum,Mechanical,Carbon,500.0,253.5,150.0,-500.0,0.0,700.0
+Pump cover,Mechanical,Steel,120.0,1550.0,50.0,-80.0,0.0,465.0
+Radiator bottom tank,Mechanical,Black satin,90.0,524.0,20.0,2245.0,0.0,138.0
+Radiator core,Mechanical,Black,55.0,516.0,232.0,2227.5,0.0,256.0
+Radiator fins,Mechanical,Dark metal,22.0,424.0,200.6,2273.0,0.0,254.1
+Radiator side tank,Mechanical,Black satin,90.0,524.0,232.0,2245.0,0.0,256.0
+Radiator top tank,Mechanical,Black satin,100.0,524.0,26.0,2250.0,0.0,371.0
+Rain light,Details,Dark metal,13.0,32.0,40.0,-2096.5,0.0,145.0
+Rain light frame,Details,Black satin,38.0,56.0,75.0,-2079.0,0.0,147.5
+Rain light lens,Lights,Tail lamp,5.0,10.0,10.0,-2102.5,0.0,153.0
+Rear arch liner,Mechanical,Black,809.7,1990.0,543.5,-1400.0,0.0,493.2
+Rear ball joint 0.23,Mechanical,Steel,42.9,1634.0,36.0,-1400.0,0.0,225.0
+Rear ball joint 0.48,Mechanical,Steel,42.9,1634.0,36.0,-1400.0,0.0,475.0
+Rear corner,Body,Burgundy satin,184.9,2066.1,260.8,-1878.7,-0.0,379.4
+Rear crash box,Mechanical,Carbon,220.0,220.0,160.0,-1730.0,0.0,320.0
+Rear damper body,Mechanical,Dark metal,48.0,1222.5,238.9,-1380.0,0.0,525.5
+Rear damper rod,Mechanical,Steel,20.0,1485.0,202.4,-1380.0,0.0,345.0
+Rear drive shaft,Mechanical,Steel,34.0,1670.0,33.1,-1400.0,0.0,360.0
+Rear flank,Body,Burgundy satin,765.6,2090.2,624.2,-702.2,-0.0,347.0
+Rear haunch,Body,Burgundy satin,1218.0,2143.0,467.3,-1345.1,0.0,662.7
+Rear left barrel,Wheels,Wheel black,542.0,333.0,542.0,-1400.0,901.0,360.0
+Rear left bell,Wheels,Dark metal,170.0,40.0,170.0,-1400.0,905.0,360.0
+Rear left caliper,Mechanical,Red anodised,142.3,72.0,168.8,-1245.4,895.0,459.2
+Rear left disc,Wheels,Disc,414.0,24.0,414.0,-1400.0,895.0,360.0
+Rear left disc holes,Wheels,Black,380.3,0.0,379.5,-1400.0,907.6,360.0
+Rear left hub,Wheels,Wheel black,132.0,66.0,132.0,-1400.0,1000.5,360.0
+Rear left nut,Wheels,Dark metal,42.0,24.0,36.4,-1400.0,1029.5,360.0
+Rear left sipes,Wheels,Black,721.2,321.0,721.2,-1400.0,895.0,360.0
+Rear left spokes,Wheels,Wheel black,510.8,84.0,505.6,-1400.0,1017.5,360.0
+Rear left tyre,Wheels,Rubber,720.0,345.0,720.0,-1400.0,895.0,360.0
+Rear louvre well,Details,Black,345.1,591.1,177.9,-1528.1,0.0,825.3
+Rear right barrel,Wheels,Wheel black,542.0,333.0,542.0,-1400.0,-901.0,360.0
+Rear right bell,Wheels,Dark metal,170.0,40.0,170.0,-1400.0,-905.0,360.0
+Rear right caliper,Mechanical,Red anodised,142.3,72.0,168.8,-1245.4,-895.0,459.2
+Rear right disc,Wheels,Disc,414.0,24.0,414.0,-1400.0,-895.0,360.0
+Rear right disc holes,Wheels,Black,380.3,0.0,379.5,-1400.0,-907.6,360.0
+Rear right hub,Wheels,Wheel black,132.0,66.0,132.0,-1400.0,-1000.5,360.0
+Rear right nut,Wheels,Dark metal,42.0,24.0,36.4,-1400.0,-1029.5,360.0
+Rear right sipes,Wheels,Black,721.2,321.0,721.2,-1400.0,-895.0,360.0
+Rear right spokes,Wheels,Wheel black,510.8,84.0,505.6,-1400.0,-1017.5,360.0
+Rear right tyre,Wheels,Rubber,720.0,345.0,720.0,-1400.0,-895.0,360.0
+Rear spring,Mechanical,Red anodised,81.7,1417.4,268.5,-1380.3,0.0,441.9
+Rear subframe 0.24,Mechanical,Steel,826.1,751.4,31.2,-1190.0,0.0,240.0
+Rear subframe 0.5,Mechanical,Steel,826.5,751.4,91.1,-1190.0,0.0,530.0
+Rear subframe brace,Mechanical,Steel,809.2,745.5,284.2,-1200.0,0.0,370.0
+Rear toe link,Mechanical,Steel,16.0,1610.0,15.6,-1290.0,-0.0,340.0
+Rear upright,Mechanical,Dark metal,136.0,1640.0,300.0,-1400.0,0.0,350.0
+Rear wing,Details,Carbon,264.0,1790.0,47.9,-2062.0,0.0,971.1
+Rear wing flap,Details,Carbon,103.9,1784.0,40.7,-2201.9,0.0,1014.9
+Rear wishbone 0.23 -0.16,Mechanical,Dark metal,183.2,1599.4,39.4,-1480.0,0.0,232.5
+Rear wishbone 0.23 0.16,Mechanical,Dark metal,183.2,1599.4,39.4,-1320.0,0.0,232.5
+Rear wishbone 0.48 -0.16,Mechanical,Dark metal,183.2,1599.4,44.3,-1480.0,0.0,485.0
+Rear wishbone 0.48 0.16,Mechanical,Dark metal,183.2,1599.4,44.3,-1320.0,0.0,485.0
+Roof scoop,Details,Burgundy satin,270.0,297.3,55.7,-165.0,0.0,1084.5
+Scoop mouth,Details,Black,3.0,276.0,24.0,-30.5,0.0,1094.8
+Screen cowl,Body,Carbon,468.4,488.0,113.6,1323.4,0.0,766.2
+Seat pad,Interior,Seat,678.4,437.4,567.8,372.8,0.0,504.0
+Seat shell,Interior,Carbon,949.3,535.6,734.6,445.3,0.0,565.4
+Segmented hose,Mechanical,Hose,621.7,1877.0,575.0,-425.6,0.0,507.1
+Shoulder belt,Interior,Red anodised,401.6,218.6,499.2,239.1,0.0,564.2
+Shoulder intake,Details,Black,386.1,614.5,39.0,-275.0,0.0,975.5
+Shoulder port -0.33,Details,Black satin,80.7,1317.6,58.8,-330.3,0.0,826.6
+Shoulder port -0.62,Details,Black satin,72.7,1267.0,44.3,-620.2,0.0,870.3
+Shoulder port face -0.33,Details,Dark metal,62.3,1305.3,39.8,-329.7,0.0,832.0
+Shoulder port face -0.62,Details,Black,56.2,1254.2,27.7,-619.8,0.0,876.3
+Side display,Interior,Screen,58.4,630.0,103.7,985.5,0.0,637.4
+Side honeycomb,Details,Black satin,8.0,1575.5,209.5,-1931.0,0.0,394.5
+Side marker,Lights,Marker,131.5,2012.6,27.0,1925.4,0.0,460.0
+Side mesh frame,Details,Black satin,24.0,1590.0,224.9,-1944.0,0.0,392.6
+Side pipe clamp 0.26 0.24,Mechanical,Dark metal,14.0,1732.0,62.0,253.0,0.0,240.0
+Side pipe clamp 0.26 0.305,Mechanical,Dark metal,14.0,1739.0,69.0,253.0,0.0,305.0
+Side pipe clamp 0.3 0.24,Mechanical,Dark metal,14.0,1732.0,62.0,293.0,0.0,240.0
+Side pipe clamp 0.3 0.305,Mechanical,Dark metal,14.0,1739.0,69.0,293.0,0.0,305.0
+Side pipe clamp 0.62 0.24,Mechanical,Dark metal,14.0,1732.0,62.0,613.0,0.0,240.0
+Side pipe clamp 0.62 0.305,Mechanical,Dark metal,14.0,1739.0,69.0,613.0,0.0,305.0
+Side pipe lower,Mechanical,Steel,1000.0,1723.0,53.0,500.0,0.0,240.0
+Side pipe middle,Mechanical,Steel,1000.0,1730.0,60.0,500.0,0.0,305.0
+Side pipe upper,Mechanical,Steel,1000.1,1641.0,76.0,480.0,0.0,355.0
+Side winglet,Body,Burgundy satin,477.6,2146.6,269.2,-760.3,0.0,164.6
+Sill,Body,Burgundy satin,1160.2,1899.6,125.3,155.1,0.0,97.3
+Splitter end plate,Details,Black satin,498.8,2138.9,140.0,2049.4,0.0,115.0
+Splitter floor,Details,Carbon,794.0,2088.9,16.0,2197.0,0.0,48.0
+Splitter lip,Details,Black satin,686.1,2099.8,91.3,2243.3,0.0,85.7
+Splitter stay collar,Details,Dark metal,24.9,658.0,20.9,2423.0,0.0,237.3
+Splitter stay foot,Details,Dark metal,35.1,672.0,12.0,2500.0,0.0,74.0
+Splitter stay lower,Details,Red anodised,60.4,657.0,94.8,2448.2,0.0,185.8
+Splitter stay rod,Details,Steel,148.4,645.6,290.1,2430.0,0.0,223.0
+Splitter stay upper,Details,Red anodised,47.4,655.0,71.1,2403.4,0.0,277.3
+Steering column,Interior,Dark metal,223.7,34.0,108.4,919.3,0.0,556.6
+Survival cell,Mechanical,Carbon,1739.8,923.9,735.1,750.0,0.0,491.5
+"Tail brace (0.232, 0.33)",Details,Black satin,20.0,600.0,64.0,-1955.0,0.0,307.5
+"Tail brace (0.232, 0.505)",Details,Black satin,20.0,690.0,79.0,-1955.0,0.0,475.0
+"Tail brace (0.3, 0.285)",Details,Black satin,20.0,660.0,68.1,-1955.0,0.0,260.0
+"Tail brace (0.345, 0.445)",Details,Black satin,20.0,910.0,21.4,-1955.0,0.0,445.0
+"Tail brace (0.345, 0.445).001",Details,Black satin,20.0,690.0,118.3,-1955.0,0.0,395.0
+"Tail brace (0.455, 0.445)",Details,Black satin,20.0,1110.0,79.0,-1955.0,0.0,475.0
+Tail lamp,Lights,Tail lamp,17.6,1670.3,13.8,-1972.6,0.0,575.0
+Tail lamp housing,Details,Black satin,53.9,1926.2,73.6,-1941.6,-0.0,549.7
+Tail recess,Details,Black,52.3,1680.0,409.8,-1873.8,0.0,404.6
+Tailpipe,Mechanical,Steel,812.7,899.6,99.0,-1437.7,0.0,332.5
+Throat hose,Mechanical,Dark metal,328.0,1257.2,135.7,1150.7,0.0,603.5
+Top grille 0,Details,Black satin,18.0,290.0,16.7,-339.0,0.0,1073.1
+Top grille 1,Details,Black satin,18.0,290.0,16.7,-367.0,0.0,1071.3
+Top grille 2,Details,Black satin,18.0,290.0,16.7,-395.0,0.0,1069.4
+Top grille 3,Details,Black satin,18.0,290.0,16.7,-423.0,0.0,1067.4
+Top grille 4,Details,Black satin,18.0,290.0,16.7,-451.0,0.0,1065.3
+Top grille 5,Details,Black satin,18.0,290.0,16.7,-479.0,0.0,1063.1
+Tow eye,Details,Dark metal,23.4,24.0,45.0,2520.0,0.0,82.5
+Tub,Body,Burgundy satin,2116.7,1442.1,553.1,266.5,0.0,661.0
+Turbo,Mechanical,Dark metal,170.0,877.0,170.0,-980.0,0.0,330.0
+Upper hose,Mechanical,Hose,442.9,1724.6,121.8,-509.1,0.0,740.1
+Wing blade,Details,Black satin,607.5,1985.8,507.3,-1937.1,0.0,1054.4
+Wing neck,Details,Black satin,528.7,602.0,276.1,-1785.6,0.0,873.9
+Yoke button 0,Interior,Red anodised,14.9,16.0,18.5,792.7,-75.0,623.9
+Yoke button 1,Interior,Red anodised,14.9,16.0,18.5,792.7,75.0,623.9
+Yoke button 2,Interior,Steel,14.9,16.0,18.5,780.8,-75.0,591.0
+Yoke button 3,Interior,Steel,14.9,16.0,18.5,780.8,75.0,591.0
+Yoke button 4,Interior,Steel,14.9,16.0,18.5,773.9,-30.0,572.2
+Yoke button 5,Interior,Steel,14.9,16.0,18.5,773.9,30.0,572.2
+Yoke hub,Interior,Carbon,56.6,208.0,100.8,799.2,0.0,595.0
+Yoke rim,Interior,Seat,78.5,313.9,164.4,796.1,0.0,588.8
+Yoke screen,Interior,Screen,17.8,90.0,43.2,792.7,0.0,614.4

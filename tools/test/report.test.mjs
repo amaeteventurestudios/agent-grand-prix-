@@ -7,7 +7,7 @@ import { setupRace, DEFAULT_TEAM, raceLaps, trackFor } from '../../js/game.js';
 import { buildReport, reportHTML, shareText } from '../../js/report.js';
 
 const v = VENUES.find((x) => x.id === 'sakhir') || VENUES[0];
-const R = setupRace({ venue: v, seed: 4242, team: JSON.parse(JSON.stringify(DEFAULT_TEAM)), auto: false, car: 'peregrine', laps: raceLaps(trackFor(v), 'short') }).make();
+const R = setupRace({ venue: v, seed: 4242, team: JSON.parse(JSON.stringify(DEFAULT_TEAM)), auto: false, car: 'hypercar', laps: raceLaps(trackFor(v), 'short') }).make();
 R.start();
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('  ok', name); };

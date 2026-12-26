@@ -7,8 +7,9 @@ import { Race, qualify, lapsFor } from './sim.js';
 import { qualiPlan } from './quali.js';
 import { simInputs, slotOf, lockForRace } from './dna.js';
 import { weatherFor } from './weather.js';
-import { teamCars } from './carspec.js';
+import { teamCars, CAR } from './carspec.js';
 import { bestSetup } from './rnd.js';
+import { skyTrack } from './sky/skytrack.js';
 
 export const EPOCH = Date.UTC(2026, 9, 23); // Daily Grand Prix #1: 23 October 2026, Abuja
 
@@ -35,7 +36,9 @@ export function useLayout(n) { layoutNow = n === 1 ? 1 : LAYOUT; }
 export const layoutInUse = () => layoutNow;
 const trackCache = new Map();
 export function trackFor(venue, layout = layoutNow) {
+  if (venue.sky) layout = 'sky' + venue.topFeet;   // the raised practice track: designed, not generated
   const key = venue.id + '|' + layout;
+  if (!trackCache.has(key) && venue.sky) trackCache.set(key, skyTrack(venue));
   if (!trackCache.has(key)) {
     const seed = hashString(layout === 1 ? venue.id + '-layout-1' : layoutSeedKey(venue.id));
     trackCache.set(key, Object.assign(generateTrack(seed, venue, layout), { venueId: venue.id }));
@@ -117,12 +120,12 @@ export function setupRace({ venue, seed, team, withPlayer = true, laps, startCom
   const track = trackFor(venue);
   const L = laps || lapsFor(track);
   const entries = seats ? shareTeams(seatRoster(seats)) : roster(team, withPlayer);
-  const cars = car === undefined && !seats ? null : teamCars(TEAMS.map((t) => t.id), car || 'falcon');
+  const cars = car === undefined && !seats ? null : teamCars(TEAMS.map((t) => t.id));
   const pickFor = {};
   for (const e of entries) {
     if (e.seat) {
       // a person's car in a live race: their own car model, their own Driver DNA, their own calls
-      e.team.car = e.car = e.seat.car || 'falcon'; e.auto = !!e.seat.auto;
+      e.team.car = e.car = CAR; e.auto = !!e.seat.auto;
       if (e.seat.dna) { const p = lockForRace(e.seat.dna)[e.di ? 'car2' : 'car1']; e.dna = simInputs(p); e.dnaProfile = p; }
       continue;
     }

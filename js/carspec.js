@@ -1,24 +1,18 @@
-// The ten cars of the series: names, default liveries and their strengths. No Three.js here, so
-// the race engine and Node tests can read it.
+// The machines of the series, and the setups that give a car its character. No Three.js here, so the race
+// engine and Node tests can read it.
 import { driverPlan } from './track.js';
 //
-// Each car trades one strength against another: corners (cornering grip), braking (braking power
-// and the speed it carries into a corner) and straights (top speed and pull). The three always add
-// up to zero, and one step of any of them is worth the same lap time (0.4%) averaged over every
-// circuit in the calendar, so no car is faster overall: each is faster somewhere.
-export const CARS = [
-  { id: 'falcon', name: 'Falcon', line: 'Wheel pods, big glass canopy', c1: '#2a2d33', c2: '#9be01c', glow: '#d8ff6a', corners: 1, braking: 0, straights: -1 },
-  { id: 'vortex', name: 'Vortex', line: 'Needle nose, open wheels', c1: '#17191e', c2: '#d8262c', glow: '#ff2a2a', corners: 0, braking: -1, straights: 1 },
-  { id: 'spectre', name: 'Spectre', line: 'Graphite wheel pods', c1: '#2c2f35', c2: '#d61a2b', glow: '#ffffff', corners: -1, braking: 1, straights: 0 },
-  { id: 'raptor', name: 'Raptor', line: 'Hooked fenders, light strips', c1: '#22252b', c2: '#ff7a1a', glow: '#ffffff', corners: 1, braking: -1, straights: 0 },
-  { id: 'arrowhead', name: 'Arrowhead', line: 'Fighter-jet scoop', c1: '#3a3f47', c2: '#ff6a13', glow: '#ff8a3a', corners: -1, braking: 0, straights: 1 },
-  { id: 'manta', name: 'Manta', line: 'Wing on curved hoops', c1: '#2f3238', c2: '#d6f20c', glow: '#ffffff', corners: 0, braking: 1, straights: -1 },
-  { id: 'kestrel', name: 'Kestrel', line: 'Wing-like fenders', c1: '#4a4f57', c2: '#ff7417', glow: '#ffffff', corners: 0.5, braking: 0.5, straights: -1 },
-  { id: 'stratos', name: 'Stratos', line: 'Light-framed intakes', c1: '#33363c', c2: '#c9f51d', glow: '#ffffff', corners: 1, braking: -0.5, straights: -0.5 },
-  { id: 'peregrine', name: 'Peregrine', line: 'Built for top speed', c1: '#eceef1', c2: '#e8501e', glow: '#ffffff', corners: -0.5, braking: -0.5, straights: 1 },
-  { id: 'tempest', name: 'Tempest', line: 'Turbine fan, red tunnels', c1: '#1c1e23', c2: '#e0202e', glow: '#ff3040', corners: -0.5, braking: 1, straights: -0.5 },
+// Every team races the same car in its own colours, so the race is won by the drivers, the calls and the
+// setup, never by picking the right car. The boat and the aircraft race the water and air legs of the relay
+// (js/sky). A strength is worth the same lap time (0.4%) averaged over every circuit in the calendar.
+export const MACHINES = [
+  { id: 'hypercar', name: 'Hypercar', line: 'One seat, open flanks, twin rear wing', kind: 'car', c1: '#7a1420', c2: '#17181b', glow: '#fff4e0', corners: 0, braking: 0, straights: 0 },
+  { id: 'skiff', name: 'Race boat', line: 'Flies above the water on two curved foils', kind: 'boat', c1: '#7a1420', c2: '#17181b', glow: '#fff4e0' },
+  { id: 'swift', name: 'eVTOL', line: 'Three double rotors, takes off straight up', kind: 'air', c1: '#7a1420', c2: '#17181b', glow: '#fff4e0' },
 ];
-export const carById = (id) => CARS.find((c) => c.id === id) || null;
+export const CARS = MACHINES.filter((m) => m.kind === 'car');
+export const CAR = CARS[0].id;
+export const carById = (id) => MACHINES.find((c) => c.id === id) || null;
 
 // one step of each strength, up and down (solved against the calendar, see tools/test/cars.test.mjs)
 const STEP = {
@@ -29,10 +23,9 @@ const STEP = {
 const at = (k, t) => (t >= 0 ? 1 + t * (STEP[k][0] - 1) : 1 + -t * (STEP[k][1] - 1));
 
 // what the engine needs from a car: multipliers on cornering grip, braking, corner entry and top
-// speed (js/track.js driverPlan). No car, or an unknown one, is neutral.
+// speed (js/track.js driverPlan).
 export function carMods(id, setup = null, T = null) {
-  const c = carById(id);
-  if (!c) return null;
+  const c = CARS.find((q) => q.id === id) || CARS[0];      // saves and live rooms from before may still name an older car
   const m = { lateral: at('lateral', c.corners), brake: at('brake', c.braking), entry: at('entry', c.braking), top: at('top', c.straights) };
   if (setup && T) m.pace = 1 + setupGain(T, setup);
   return m;
@@ -73,18 +66,5 @@ export function setupTilt(setup) {
   return { corners: s.corners * k, braking: s.braking * k, straights: s.straights * k };
 }
 
-// which car each team races: yours is the one you pick; the nine other teams take the rest of the
-// series in order, so all ten cars are on the grid
-export function teamCars(teamIds, mine) {
-  const rest = CARS.map((c) => c.id).filter((id) => id !== mine);
-  const out = {};
-  teamIds.forEach((id, i) => { out[id] = rest[i % rest.length]; });
-  out.you = mine;
-  return out;
-}
-
-// strengths as 0..100 bars for the garage (50 is the series average)
-export function strengthBars(id) {
-  const c = carById(id);
-  return c ? [['Corners', c.corners], ['Braking', c.braking], ['Straights', c.straights]].map(([k, v]) => [k, Math.round(50 + v * 35)]) : [];
-}
+// which car each team races: the same one
+export const teamCars = (teamIds) => Object.fromEntries([...teamIds, 'you'].map((id) => [id, CAR]));

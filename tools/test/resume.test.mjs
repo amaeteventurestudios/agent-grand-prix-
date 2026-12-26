@@ -6,7 +6,7 @@ import { VENUES } from '../../js/data.js';
 import { setupRace, DEFAULT_TEAM, raceLaps, trackFor } from '../../js/game.js';
 
 const v = VENUES.find((x) => x.id === 'lagos') || VENUES[0];
-const args = JSON.parse(JSON.stringify({ team: DEFAULT_TEAM, startCompounds: { 'you-0': 'S', 'you-1': 'H' }, auto: false, car: 'peregrine', laps: raceLaps(trackFor(v), 'medium') }));
+const args = JSON.parse(JSON.stringify({ team: DEFAULT_TEAM, startCompounds: { 'you-0': 'S', 'you-1': 'H' }, auto: false, car: 'hypercar', laps: raceLaps(trackFor(v), 'medium') }));
 const calls = [[400, 'you-0', { pace: 'push' }], [900, 'you-1', { ers: 'deploy' }], [1500, 'you-0', { box: 'M' }], [2600, 'you-1', { box: 'M' }], [3000, 'you-0', { battle: 'attack' }]];
 const run = (stopAt) => {
   const R = setupRace({ venue: v, seed: 77, ...JSON.parse(JSON.stringify(args)) }).make();

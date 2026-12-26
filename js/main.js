@@ -29,7 +29,7 @@ import { careerState, recordRace, rankOf, lessonFor, learned, strengths, nextLes
 import { fetchBoard, fetchWeek, submitDaily, boardHTML, leagueHTML } from './board.js';
 import { liveOn, joinLive, readRoom, sendCall, listen as listenRoom, stop as stopListening, stepAt, secondsToStart, applyDue } from './live.js';
 import { portraitSVG, helmetSVG, helmetOf, faceOf, HELMET_PATTERNS, VISORS, SKINS, HAIRS, HAIR_COLOURS, BEARDS, EYES } from './portrait.js';
-import { strengthBars, SETUPS, setupById } from './carspec.js';
+import { CAR, SETUPS, setupById } from './carspec.js';
 import { rndState, earnRnd, rndFor, levelOf, nextCost, buyLevel, setupLap, bestSetup } from './rnd.js';
 import * as store from './store.js';
 import { parseCall, radioSupported, listen, wakeSplit, setRadioLang } from './teamradio.js';
@@ -39,6 +39,7 @@ import { Brain, intent as brainIntent, read as brainRead } from './brain.js';
 import { plans as briefPlans } from './briefing.js';
 import { LESSONS, Lesson, lessonById, fill, progress, complete, doneCount } from './academy.js';
 import { createDesk } from './desk.js';
+import { SKY } from './sky/venue.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -46,12 +47,15 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
 const lite = params.has('lite') || touch;
+// the 2091 practice track (js/sky): only with ?practice, or from practice.html; the rest of the game never sees it
+const PRACTICE = !!window.AGP_PRACTICE || params.has('practice');
+const sky = PRACTICE ? await import('./sky/practice.js') : null;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Driver DNA: ?dna=off races with the engine's own driving (the rollback switch)
 const dnaOn = params.get('dna') !== 'off';
 const S = store.load();
 // which car everyone races: a modelled car, or null for the simple one (?car=falcon or ?car=classic)
-const carModel = () => { const q = params.get('car'); return q ? (q === 'classic' ? null : q) : S.settings.car === undefined ? 'falcon' : S.settings.car; };
+const carModel = () => { const q = params.get('car'); return q === 'classic' ? null : CAR; };   // one car for everybody; ?car=classic draws the plain ones
 
 // ---------- renderer ----------
 const canvas = $('#gl'), stage = $('#stage'), app = $('#app');
@@ -79,14 +83,14 @@ new ResizeObserver(resize).observe(stage);
 const G = { race: null, setup: null, kind: null, venue: null, seed: 0, speed: 1, paused: false, acc: 0, sel: null, evIdx: 0, gap: 'interval', attract: true, ended: false, radioN: 0, forecastSaid: new Set(), round: null, day: null };
 let world = null;
 let desk = null;   // the desktop race command center (js/desk.js), made once the page's functions exist
-const team = () => (S.team && !S.team.draft ? S.team : DEFAULT_TEAM);   // a team still being built races as the default one
+const team = () => (S.team && !S.team.draft ? S.team : PRACTICE ? sky.TEAM : DEFAULT_TEAM);   // a team still being built races as the default one
 const mine = () => (G.attract ? [] : ['you-0', 'you-1']);
 
 function loadVenue(venue) {
   stopCere();
   if (world && world.venue.id === venue.id && world.T === trackFor(venue)) return;
   if (world) world.dispose();
-  world = new World(renderer, venue, trackFor(venue), { lite, car: carModel() });
+  world = new (venue.sky && sky ? sky.SkyWorld : World)(renderer, venue, trackFor(venue), { lite, car: carModel() });
   cams.setWorld(world);
   resize();
 }
@@ -96,9 +100,9 @@ function attract() {
   useLayout();
   stopCere();
   G.attract = true; G.ended = false; sound.stop(); music.play(1.5); live.clear(); G.room = null; stopListening(); G.lesson = null; lessonCard(null);
-  const n = dayNumber(), venue = dailyVenue(n);
+  const n = dayNumber(), venue = PRACTICE ? SKY : dailyVenue(n);
   loadVenue(venue);
-  const setup = setupRace({ venue, seed: hashString('attract-' + n), team: team(), withPlayer: false, laps: 30, car: carModel() || 'falcon' });
+  const setup = setupRace({ venue, seed: hashString('attract-' + n), team: team(), withPlayer: false, laps: 30, car: CAR });
   G.race = setup.make(); G.setup = setup; G.venue = venue; G.evIdx = 0;
   world.setCars(G.race.cars);
   G.race.start();
@@ -120,7 +124,7 @@ function attract() {
 // same race. So the browser keeps the setup, every call you made (with the engine step it was made
 // on) and how far the race has run; after a refresh the race is rebuilt and run forward to that
 // point in a blink. Saved on this device only; across devices needs the game server.
-const LIVE_KEY = 'agp.live.v1';
+const LIVE_KEY = PRACTICE ? 'agp.practice.v1' : 'agp.live.v1';
 const live = {
   rec: null,
   track(R, args, saved) {
@@ -255,7 +259,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && G.
 addEventListener('pagehide', () => live.save(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) live.save(true); });
 function resumeRace(saved) {
-  const v = VENUES.find((x) => x.id === saved.venue); if (!v) return false;
+  const v = venueById(saved.venue); if (!v) return false;
   // a live race is rejoined from its room, which holds every call; the browser's own copy isn't needed
   if (saved.kind === 'live') { readRoom(saved.args.room).then((r) => { if (r && r.you >= 0 && !r.error) liveStart(r); else { live.clear(); attract(); } }); return true; }
   Object.assign(G, { kind: saved.kind, venue: v, seed: saved.seed, round: saved.round, day: saved.day, laps: saved.laps });
@@ -1823,6 +1827,7 @@ const icon = (k) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">${IC
 // and every way to race; the Anti-Bot Pass sits on the right, Get the app and Join us in the middle. On a phone
 // the panel shows Continue and the main modes (the rest behind "All modes"), and can be tucked away to watch.
 function home() {
+  if (PRACTICE) return sky.home({ show, hide, team: team(), venue: SKY, start: freePractice, laps: G.laps });
   if (appOn()) return appTab(G.tab);
   const n = dayNumber(), dv = dailyVenue(n), done = S.daily.days[n], first = firstVisit();
   const sv = CALENDAR[(S.season.round - 1) % CALENDAR.length], seasonOver = S.season.round > CALENDAR.length;
@@ -1831,7 +1836,7 @@ function home() {
     : !seasonOver && !passLocked('season') ? { go: 'season', what: `Championship round ${S.season.round}`, where: `${sv.flag} ${esc(sv.city)}` }
     : { go: 'daily', what: `Daily #${n} again`, where: `${dv.flag} ${esc(dv.city)} · you finished P${done.best}` };
   const item = (go, ic, title, sub, pri) => `<button type="button" class="lp-i${pri ? ' pri' : ''}${passLocked(go) ? ' locked' : ''}" data-go="${go}">${icon(ic)}<span><b>${title}</b><small>${sub}</small></span>${star(go)}</button>`;
-  const car = carModel() || 'falcon';
+  const car = CAR;
   const cont = newcomer
     ? `<div class="lp-cont"><span class="k">${icon('daily')} Welcome to the paddock</span><h2>Your team awaits</h2>
         <p>Two AI drivers race for you. You make the calls: tyres, pit stops, battery and the weather.</p>
@@ -2134,7 +2139,7 @@ function appRace() {
       ${resumeCard()}
       ${newcomer ? `<p class="ap-lede">New to the pit wall? Start with one of these.</p>
         <div class="ap-group">${row('academy', 'academy', 'Racing Academy', 'learn the pit wall in five short lessons')}${row('just', 'quick', 'Jump into a race', 'a short race at Sakhir with the coach beside you')}${row('practice', 'practice', 'Free practice', 'no points, no pressure')}</div>` : ''}
-      <button type="button" class="ap-daily" data-go="daily"><img class="ap-dimg" src="assets/cars/hero/${esc(carModel() || 'falcon')}.webp" alt="" width="1200" height="675" decoding="async"><span class="ap-k">Today · Daily Grand Prix #${n}</span><b>${dv.flag} ${esc(dv.city)}</b>
+      <button type="button" class="ap-daily" data-go="daily"><img class="ap-dimg" src="assets/cars/hero/${esc(CAR)}.webp" alt="" width="1200" height="675" decoding="async"><span class="ap-k">Today · Daily Grand Prix #${n}</span><b>${dv.flag} ${esc(dv.city)}</b>
         <small>${done ? `You finished P${done.best}. Race it again for fun.` : 'The same race for everyone today. Always free.'}</small><i>${done ? 'Race again' : 'Race'} ›</i></button>
       ${S.lastRace && lr ? `<div class="ap-group">${row('again', 'quick', 'Race again', `${lr.flag} ${esc(lr.city)}, same set-up`)}</div>` : ''}
       <h2 class="ap-sub">Every way to race</h2>
@@ -2154,7 +2159,7 @@ function appRace() {
 }
 
 function appTeam() {
-  const t = team(), first = firstVisit(), prof = activeProfiles(S), sl = seasonLine(), car = carModel() || 'falcon', cs = careerState(S);
+  const t = team(), first = firstVisit(), prof = activeProfiles(S), sl = seasonLine(), car = CAR, cs = careerState(S);
   const drv = (d, k) => {
     const p = prof[SLOTS[k]], c = cs[SLOTS[k]], r = rankOf(c.xp), dials = dialsOf(p);
     return `<article class="ap-card ap-dc" style="--c1:${esc(t.c1 || '#1267f4')}">
@@ -2501,7 +2506,7 @@ function agentCatchUp() {
       }
       next();
     };
-    agentWorker.postMessage({ id: n, args: { venueId: v.id, seed: hashString('daily-' + n), team: structuredClone(team()), dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: raceLaps(trackFor(v), 'short'), playbook: playbookOf(S), label: `Daily #${n} · raced by your agent` } });
+    agentWorker.postMessage({ id: n, args: { venueId: v.id, seed: hashString('daily-' + n), team: structuredClone(team()), dna: raceDNA(S, dnaOn), car: CAR, laps: raceLaps(trackFor(v), 'short'), playbook: playbookOf(S), label: `Daily #${n} · raced by your agent` } });
   };
   next();
 }
@@ -2658,7 +2663,7 @@ function liveLobby(back) {
     const b = e.target.closest('[data-l]'); if (!b) return;
     if (b.dataset.l === 'join') {
       b.disabled = true; b.textContent = 'Taking a seat…';
-      const r = await joinLive({ team: t, dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', auto: !!S.settings.auto });
+      const r = await joinLive({ team: t, dna: raceDNA(S, dnaOn), car: CAR, auto: !!S.settings.auto });
       if (!r || r.error) { b.disabled = false; b.textContent = 'Take a seat'; toast(r && r.error === 'the grid is full' ? 'This grid is full. The next race opens in a few minutes.' : 'Could not take a seat. Try again in a moment.'); return; }
       room = { ...room, ...r }; draw(); return;
     }
@@ -3098,7 +3103,7 @@ function teamSheet(next) {
   const paintNow = () => (picked ? LIVERIES[liv] : t);
   t.drivers.forEach((d, i) => lookWire(sh, d, i, () => paintNow(), () => ({ num: +$('#n' + (i + 1)).value })));
   $$('[data-l]', sh).forEach((b) => b.addEventListener('click', () => { liv = +b.dataset.l; picked = true; $$('[data-l]', sh).forEach((x) => x.classList.toggle('on', x === b)); helmetsRedraw(sh, t.drivers, paintNow()); }));
-  $('#tPaint').addEventListener('click', () => openShowroom({ S, show, save: store.save, team }, { id: carModel() || 'falcon', lite, back: () => teamSheet(next), pick: (id) => { S.settings.car = id; store.save(); } }));
+  $('#tPaint').addEventListener('click', () => openShowroom({ S, show, save: store.save, team }, { id: CAR, lite, back: () => teamSheet(next) }));
   // a callsign follows the name until you type one yourself
   [1, 2].forEach((i) => { const k = $('#k' + i), d = $('#d' + i); let own = false; k.addEventListener('input', () => { own = true; k.value = k.value.toUpperCase().replace(/[^A-Z]/g, ''); }); d.addEventListener('input', () => { if (!own) k.value = codeOf(d.value); }); });
   $('#tSave').addEventListener('click', () => {
@@ -3155,14 +3160,14 @@ function onboard(step = 'team', then) {
     }, back);
   }
   if (step === 'car') {
-    const sh = show(`${head('Pick your car', 'Every car has the same overall pace. Some are quicker in the corners, some under braking, some on the straights. Pick one, then paint it in 3D on the next screen.')}
-      ${carTiles()}${wizFoot('Choose this car')}`, 'wizp');
-    wireCarTiles(sh);
+    const sh = show(`${head('Your car', 'Every team races the same car, so it comes down to your drivers, your setup and your calls. Paint it in 3D on the next screen.')}
+      ${carTile()}${wizFoot('Next')}`, 'wizp');
+    $('[data-show]', sh).addEventListener('click', () => go(1));
     wizWire(sh, () => go(1), back);
   }
   if (step === 'colours') {
     // the showroom, with your car turning while you paint it: main, accent and the colour of the lights
-    openShowroom({ S, show, save: store.save, team }, { id: carModel() || 'falcon', lite, back,
+    openShowroom({ S, show, save: store.save, team }, { id: CAR, lite, back,
       wizard: { head: hdr('Your colours', 'Pick a set, or mix your own main, accent and light colours. Drag to turn the car.'), nextLabel: 'Save', next: () => go(1) } });
   }
   if (step === 'drivers') {
@@ -3241,7 +3246,7 @@ function startLesson(id) {
   let picks = {};
   G.lessonPlan = '';
   if (def.id === 'gp') {
-    const probe = setupRace({ venue: v, seed: G.seed, team: team(), dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: G.laps });
+    const probe = setupRace({ venue: v, seed: G.seed, team: team(), dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps });
     const st = planFor(v, probe).start, nm = names();
     picks = { 'you-0': st[0], 'you-1': st[1] };
     G.lessonPlan = `${esc(nm.A)} on <b>${COMPOUNDS[st[0]].name}s</b>, ${esc(nm.B)} on <b>${COMPOUNDS[st[1]].name}s</b>, one stop each`;
@@ -3418,7 +3423,7 @@ let briefWorker = null;
 function briefRun(o, key) {
   try { briefWorker?.terminate(); } catch { /* gone */ }
   briefWorker = null;
-  const args = { venueId: o.venue.id, seed: o.seed, team: team(), dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: G.laps, ...setupArg(), ...(G.quali ? { quali: G.quali } : {}) };
+  const args = { venueId: o.venue.id, seed: o.seed, team: team(), dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps, ...setupArg(), ...(G.quali ? { quali: G.quali } : {}) };
   const done = (r) => {
     if (P.briefKey !== key) return;
     if (r.done) { P.projDone = true; recommend(); } else { P.proj = r.out; P.projI = r.i; P.projN = r.n; }
@@ -3480,7 +3485,7 @@ function winSheet(back) {
 
 
 const FEATURED = ['monaco', 'singapore'];
-const venueById = (id) => VENUES.find((v) => v.id === id);
+const venueById = (id) => (PRACTICE && id === SKY.id ? SKY : VENUES.find((v) => v.id === id));
 const quickO = (v) => ({ kind: 'quick', venue: v, seed: hashString('quick-' + v.id + '-' + Date.now()) });
 function quickPick() { pre({ kind: 'quick' }, 'circuit'); }
 // Race again: last quick race's circuit, tyres and calls, straight to the grid
@@ -3501,7 +3506,7 @@ function justRace() {
   live.clear();
   Object.assign(G, { ...quickO(v), round: null, day: null });
   G.laps = raceLaps(trackFor(v), 'short');
-  const probe = setupRace({ venue: v, seed: G.seed, team: team(), dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: G.laps });
+  const probe = setupRace({ venue: v, seed: G.seed, team: team(), dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps });
   const st = planFor(v, probe).start;
   G.coach = true;
   startRace({ 'you-0': st[0], 'you-1': st[1] }, false);
@@ -3509,45 +3514,24 @@ function justRace() {
 
 // Free practice: your two cars in a medium-length race at Sakhir with the coach on, every speed
 // allowed and nothing at stake (no points, starts or trophies)
-function freePractice() {
-  const v = venueById('sakhir');
+function freePractice(laps) {
+  const v = PRACTICE ? SKY : venueById('sakhir');
   live.clear();
   Object.assign(G, { kind: 'practice', venue: v, seed: hashString('practice-' + Date.now()), round: null, day: null });
-  G.laps = raceLaps(trackFor(v), 'medium');
+  G.laps = PRACTICE ? laps || 4 : raceLaps(trackFor(v), 'medium');
   G.coach = true;
   startRace({}, false);
 }
 
-// the garage tiles: tap a name to race that car, the picture for the 3D showroom
-function wireCarTiles(sh) {
-  $$('[data-car-model]', sh).forEach((b) => b.addEventListener('click', () => {
-    S.settings.car = b.dataset.carModel || null; store.save();
-    $$('[data-car-model]', sh).forEach((x) => { x.closest('.car-tile').classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-    if (world) world.setModel(carModel());
-  }));
-  // the picture picks the car too; Next then opens it in 3D to paint
-  $$('[data-show]', sh).forEach((b) => b.addEventListener('click', () => $(`[data-car-model="${b.dataset.show}"]`, sh)?.click()));
-}
 const modeHTML = (auto) => `<div class="mode">
       <button type="button" data-m="0" class="${auto ? '' : 'on'}"><b>Team Principal</b><span>You call pit stops, tyres and tactics. Your engineer advises.</span></button>
       <button type="button" data-m="1" class="${auto ? 'on' : ''}"><b>Autonomous</b><span>Your AI makes every call. Sit back and watch. You can take over any time.</span></button>
     </div>`;
 
-// the garage: every car in the series, as rendered pictures with their strengths. Tap a car to race
-// it; 3D opens it in the showroom.
-function carTiles() {
-  const cur = carModel() || '';
-  // tap the picture to spin the car round in 3D; tap its name to race it
-  const tile = (c) => `<div class="car-tile ${cur === c.id ? 'on' : ''}">
-    <button type="button" class="ct-img" data-show="${c.id}" aria-label="Pick the ${c.name}"><img src="assets/cars/${c.id}.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span class="ct-3d">360°</span></button>
-    <button type="button" class="ct-pick" data-car-model="${c.id}" aria-pressed="${cur === c.id}"><b>${c.name}</b><span>${esc(c.line)}</span>
-      <span class="ct-bars">${strengthBars(c.id).map(([k, v]) => `<i title="${k}"><u style="width:${v}%"></u><small>${k}</small></i>`).join('')}</span></button></div>`;
-  return `<div class="garage">${MODELS.map(tile).join('')}
-    <div class="car-tile simple ${cur === '' ? 'on' : ''}"><button type="button" class="ct-pick" data-car-model="" aria-pressed="${cur === ''}"><b>Simple cars</b><span>Plain blocky cars from the first version. Pick these only if the race stutters on your phone.</span></button></div></div>`;
-}
+// the car, as a picture: tap it (or Next) to turn it round and paint it in 3D
+const carTile = () => `<button type="button" class="car-tile on car-one" data-show="1" aria-label="See the car in 3D"><img src="assets/cars/hero/${CAR}.webp" alt="" width="1200" height="675" decoding="async"><b>${MODELS[0].name}</b><span>${esc(MODELS[0].line)}</span></button>`;
 function showroom(back, id, onward) {
-  openShowroom({ S, show, save: store.save, team }, { id: id || carModel() || 'falcon', lite, back, onward,
-    pick: (cid) => { S.settings.car = cid; store.save(); if (world) world.setModel(carModel()); } });
+  openShowroom({ S, show, save: store.save, team }, { id: id || CAR, lite, back, onward });
 }
 // what each tyre does at this track: speed, and roughly how many laps before it fades
 function tyreGuide(v) {
@@ -3570,7 +3554,7 @@ const setupsOn = () => !!G.venue && !['daily', 'dailyfull', 'live', 'academy'].i
 function mySetup() {
   const pick = S.settings.setup;
   if (pick && pick.id) return { id: pick.id, level: levelOf(S, pick.id) };
-  return bestSetup(trackFor(G.venue), carModel() || 'falcon', rndState(S).open);
+  return bestSetup(trackFor(G.venue), CAR, rndState(S).open);
 }
 function setupArg() {
   if (!setupsOn()) return {};
@@ -3579,7 +3563,7 @@ function setupArg() {
 }
 function setupHTML() {
   if (!setupsOn()) return '<div class="sub">Car setup</div><p class="note">Standard setup: every car runs Balanced in this race, so it stays fair.</p>';
-  const T = trackFor(G.venue), car = carModel() || 'falcon', R = rndState(S), base = setupLap(T, car, null);
+  const T = trackFor(G.venue), car = CAR, R = rndState(S), base = setupLap(T, car, null);
   const pick = S.settings.setup && S.settings.setup.id ? S.settings.setup.id : 'auto', eng = bestSetup(T, car, R.open);
   const laps = G.laps || 10, gain = (st) => { const x = (setupLap(T, car, st) - base) * laps; return Math.abs(x) < 0.05 ? 'No change here' : `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(1)} s over ${laps} laps`; };
   const lv = (id) => (id === 'balanced' ? '' : ` · L${levelOf(S, id)}`);
@@ -3643,9 +3627,9 @@ function pre(o, step = o.venue ? 'car' : 'circuit') {
   G.laps = raceLaps(trackFor(o.venue), length);
 
   if (step === 'car') {
-    const sh = show(`${head('<p class="lede">Pick your car, then tap Next to paint it in 3D.</p>')}
-      ${carTiles()}${wizFoot('Next')}`, 'wizp');
-    wireCarTiles(sh);
+    const sh = show(`${head('<p class="lede">Every team races the same car. Tap Next to paint yours in 3D.</p>')}
+      ${carTile()}${wizFoot('Next')}`, 'wizp');
+    $('[data-show]', sh).addEventListener('click', () => $('[data-wiz="next"]', sh).click());
     // Next opens the chosen car in the showroom; Save there moves on to qualifying (simple cars skip it)
     wizWire(sh, () => (carModel() ? showroom(() => pre(o, 'car'), carModel(), { label: 'Save', go: () => go(1) }) : go(1)), back);
     return;
@@ -3668,7 +3652,7 @@ function pre(o, step = o.venue ? 'car' : 'circuit') {
   }
   if (step === 'tyres') {
     // the pre-race briefing: Plan A and Plan B per driver, priced by the real engine in the background
-    const probe = setupRace({ venue: o.venue, seed: o.seed, team: team(), dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: G.laps, quali: G.quali, ...setupArg() });
+    const probe = setupRace({ venue: o.venue, seed: o.seed, team: team(), dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps, quali: G.quali, ...setupArg() });
     const T = probe.track, W = probe.weather, wetStart = W.wet0 > 0.17;
     const grid = (id) => probe.grid.findIndex((e) => e.id === id) + 1;
     const rainTxt = wetStart ? 'Wet track at the start' : W.showers.length ? `${Math.round(clamp(o.venue.rain + 0.25, 0.3, 0.9) * 100)}% chance of rain` : o.venue.rain > 0.2 ? `${Math.round(o.venue.rain * 60)}% chance of rain` : 'Dry';
@@ -3788,7 +3772,7 @@ function pre(o, step = o.venue ? 'car' : 'circuit') {
 
 // ---------- qualifying (js/quali.js) ----------
 function qualiSession(o, choices) {
-  const probe = setupRace({ venue: o.venue, seed: o.seed, team: team(), dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: G.laps, ...setupArg() });
+  const probe = setupRace({ venue: o.venue, seed: o.seed, team: team(), dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps, ...setupArg() });
   return new QualiSession({ entries: probe.entries, venue: o.venue, seed: o.seed, track: probe.track, weather: probe.weather, choices, mine: ['you-0', 'you-1'] });
 }
 // the session's result becomes the grid: its calls go on the race's record so a leaderboard rebuilds it
@@ -3903,7 +3887,7 @@ function startRace(picks, auto, saved = null) {
   app.classList.remove('attract');
   loadVenue(G.venue);
   // everything the race is built from is kept, so a refresh can build the same race again
-  const args = saved ? saved.args : { team: team(), startCompounds: picks, auto, dna: raceDNA(S, dnaOn), car: carModel() || 'falcon', laps: G.laps || undefined, ...setupArg(), ...(G.quali && !G.lesson ? { quali: G.quali } : {}), ...(G.stops && !G.lesson ? { stops: G.stops } : {}), ...(G.stage ? { stage: G.stage } : {}), ...(G.lesson && G.lesson.def.race.dna ? { dna: { car1: fromPreset('car1', G.lesson.def.race.dna.car1), car2: fromPreset('car2', G.lesson.def.race.dna.car2) } } : {}) };
+  const args = saved ? saved.args : { team: team(), startCompounds: picks, auto, dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps || undefined, ...setupArg(), ...(G.quali && !G.lesson ? { quali: G.quali } : {}), ...(G.stops && !G.lesson ? { stops: G.stops } : {}), ...(G.stage ? { stage: G.stage } : {}), ...(G.lesson && G.lesson.def.race.dna ? { dna: { car1: fromPreset('car1', G.lesson.def.race.dna.car1), car2: fromPreset('car2', G.lesson.def.race.dna.car2) } } : {}) };
   // a briefing plan belongs to the race it was made for: used once, then gone
   G.stops = null; G.quali = null; try { briefWorker?.terminate(); } catch { /* gone */ } briefWorker = null;
   const setup = setupRace({ venue: G.venue, seed: G.seed, ...args });
@@ -4023,7 +4007,7 @@ function pauseMenu() {
   $('#pHelp').addEventListener('click', () => helpSheet(pauseMenu));
   $('#pVoice').addEventListener('click', () => voiceSheet(pauseMenu));
   $('#pDna').addEventListener('click', () => studio(pauseMenu, true));
-  $('#pRestart').addEventListener('click', () => (G.kind === 'academy' && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice() : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres')));
+  $('#pRestart').addEventListener('click', () => (G.kind === 'academy' && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice(G.laps) : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres')));
   $('#pAcademy').addEventListener('click', () => academyHome(pauseMenu));
   $('#pAgents')?.addEventListener('click', () => { handTeam(!agentsOn()); resume(); });
   $('#pFinish')?.addEventListener('click', finishNow);
@@ -4074,7 +4058,7 @@ function pauseDesk() {
   $('#pAcademy').addEventListener('click', () => academyHome(pauseMenu));
   $('#pAgents')?.addEventListener('click', () => { handTeam(!agentsOn()); resume(); });
   $('#pFinish')?.addEventListener('click', finishNow);
-  const restart = () => (lesson && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice() : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres'));
+  const restart = () => (lesson && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice(G.laps) : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres'));
   const quit = () => { lightsTimers.forEach(clearTimeout); $('#lights').hidden = true; attract(); };
   const confirm = (text, go) => {
     const c = $('.pm-confirm', sh); c.hidden = false; $('p', c).textContent = text; $('.pm-yes', c).focus();
@@ -4346,7 +4330,8 @@ function resultsView() {
     const r = b.dataset.r;
     if (r === 'next') { const v = CALENDAR[S.season.round - 1]; pre({ kind: 'season', venue: v, seed: hashString(`season-${S.season.no}-${S.season.round}`), round: S.season.round }); }
     if (r === 'share') shareSheet(share, results);
-    if (r === 'again') pre({ kind: G.kind === 'season' ? 'quick' : G.kind, venue: G.venue, seed: G.kind === 'daily' || G.kind === 'dailyfull' ? G.seed : hashString('quick-' + Date.now()), day: G.day }, 'tyres');
+    if (r === 'again' && G.kind === 'practice') freePractice(G.laps);
+    else if (r === 'again') pre({ kind: G.kind === 'season' ? 'quick' : G.kind, venue: G.venue, seed: G.kind === 'daily' || G.kind === 'dailyfull' ? G.seed : hashString('quick-' + Date.now()), day: G.day }, 'tyres');
     if (r === 'standings') standings();
     if (r.startsWith('dp:')) driverSheet(r.slice(3), resultsView);
     if (r === 'board') boardSheet(G.day || dayNumber(), resultsView, G.kind === 'dailyfull' ? 'full' : 'human');
@@ -4433,7 +4418,7 @@ window.__agp = {
   ff(sec) { const R = G.race; for (let i = 0; i < sec / DT && !R.done; i++) R.step(); tick(); },
   start(kind = 'daily', id, length) {
     S.team ||= DEFAULT_TEAM;
-    const n = dayNumber(), v = id ? VENUES.find((x) => x.id === id) : dailyVenue(n);
+    const n = dayNumber(), v = id ? venueById(id) : dailyVenue(n);
     Object.assign(G, { kind, venue: v, seed: hashString((kind === 'daily' ? 'daily-' : 'quick-') + (kind === 'daily' ? n : v.id)), day: n, round: kind === 'season' ? S.season.round : null });
     G.laps = length ? raceLaps(trackFor(v), length) : null; startRace({}, false); lightsSequence(true);
   },
@@ -4446,7 +4431,6 @@ window.__agp = {
   radio: radioText,
   get talk() { return talk; },
   voice, engineer: (id = 'you-0', kind = 'lap') => engUpdate(G.race, G.race.byId.get(id), kind, engState()),
-  car(id) { S.settings.car = id || null; if (world) world.setModel(carModel()); },
   get rnd() { return rndState(S); },
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr }),
   get race() { return G.race; }, get world() { return world; }, renderer, camera, cams, THREE,

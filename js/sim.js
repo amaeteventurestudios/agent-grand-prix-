@@ -9,6 +9,8 @@
 import { rng, clamp } from './rng.js';
 import { COMPOUNDS, POINTS } from './data.js';
 import { driverPlan } from './track.js';
+import { CHANGES } from './sky/relay.js';
+import { slotOf } from './sky/skytrack.js';
 import { carMods } from './carspec.js';
 
 export const DT = 0.05;
@@ -34,6 +36,12 @@ export function tyreGrip(c, wear, w) {
 // What the tyre wants for the track's wetness.
 export function idealCompound(w) { return w > 0.7 ? 'W' : w > 0.17 ? 'I' : null; }
 const isDry = (c) => COMPOUNDS[c].dry;
+// a raised road has walls and no run-off: a car that runs wide or stops stays on the deck
+const wide = (T, m) => (T.sky ? T.half - 1.5 : T.half + m);
+// on the raised track a boost comes in eight kicks, sized 20, 10, 5, 16, 8, 4, 2, 1
+export const KICKS = [20, 10, 5, 16, 8, 4, 2, 1];
+export const kickOf = (car) => (car.boostT > 0 && car.boostLen ? Math.min(7, Math.floor((1 - car.boostT / car.boostLen) * 8)) : -1);
+const JUMP_NEEDS = 0.2;   // battery needed to land the jump cleanly
 
 export function makeWeather(venue, seed, duration) {
   const r = rng(seed ^ 0x9e3779b9);
@@ -203,7 +211,7 @@ export class Race {
     if (cmd.pace) car.pace = cmd.pace;
     if (cmd.ers) car.ersMode = cmd.ers;
     // BOOST from the button: a few seconds of everything the battery has, enough to make the pass
-    if ('boost' in cmd) car.boostT = Math.max(0, +cmd.boost || 0);
+    if ('boost' in cmd) car.boostLen = car.boostT = Math.max(0, +cmd.boost || 0);
     if (cmd.battle) car.battle = cmd.battle;
     if ('box' in cmd) {
       if (cmd.box && !car.pit) { car.pitReq = cmd.box; car.pitBy = from; this.emit('radio', `Copy, box this lap for ${COMPOUNDS[cmd.box].name}s.`, car, { from: 'driver' }); }
@@ -300,25 +308,33 @@ export class Race {
       let boost = 1;
       // deploying (BOOST): a real kick on the straights, and some help out of the corners too
       if (car.boostT > 0) car.boostT = car.ers > 0 && !car.pit ? car.boostT - dt : 0;
-      if (car.boostT > 0) { boost = str ? 1.12 : 1.06; car.ers -= (str ? 0.02 : 0.012) * dt; }
+      if (car.boostT > 0) { boost = str ? 1.12 : 1.06; car.ers -= (str ? 0.02 : 0.012) * dt; if (T.sky) boost = 1 + KICKS[Math.max(0, kickOf(car))] / 20 * (str ? 0.22 : 0.1); }
       else if (car.ersMode === 'deploy' && car.ers > 0) { boost = str ? 1.065 : 1.02; car.ers -= (str ? 0.018 : 0.01) * dt; }
       // Balanced keeps a reserve: under 40% it stops spending and lets the corners charge it back,
       // so the battery is there for BOOST when you want it
       else if (car.ersMode === 'balanced' && str && car.ers > 0.4) { const k = d ? d.deploy : 1; boost = 1 + 0.01 * k; car.ers -= 0.011 * k * dt; }
       else if (car.ersMode === 'harvest') { boost = 0.994; car.ers += 0.024 * dt; }
       car.ers = clamp(car.ers + (str ? 0 : 0.013 * dt), 0, 1);
-      let vt = car.sv[i] * f * boost;
+      // the raised track: suction on the walls and upside down drains the battery, downhill fills it. With
+      // nothing left a car still holds on, but only by backing off
+      let hang = 1;
+      if (T.sky && !car.pit) { car.ers = clamp(car.ers + T.charge[i] * dt, 0, 1); if (T.hold[i] && car.ers < 0.02) hang = 0.9; }
+      let vt = car.sv[i] * f * boost * hang;
       if (car.finished) vt *= 0.55;
       car.vt = vt;
       if (car.mistakeT > 0) { car.mistakeT -= dt; vt = Math.min(vt, car.mistakeV); }
       if (car.puncture) vt = Math.min(vt, 26);
       if (car.failing) vt = Math.min(vt, car.failing.v);
       if (this.sc && !car.finished) vt = Math.min(vt, this.scLimit(car, i));
+      if (T.sky && T.gap[i]) vt = Math.max(vt, car.v);   // in the air nobody brakes
+      else if (T.sky && (T.hold[i] || T.gap[(i + 90) % T.N])) vt = Math.max(vt, 40);   // nobody stops upside down or on the ramp
+      else if (T.sky && T.mode[i] === 2) vt = Math.max(vt, Math.min(70, car.sv[i]));
       car._vt = vt;
     }
 
     // racing: slipstream, following, overtaking, lapped cars
-    const onTrack = active.filter((c) => !c.pit && !c.finished && this.t >= c.react);
+    const docked = (c) => T.dock && T.dock[Math.floor(((c.dist % L) + L) % L)];   // stopping to change machine: everyone has their own lane
+    const onTrack = active.filter((c) => !c.pit && !c.finished && this.t >= c.react && !docked(c));
     for (const car of onTrack) {
       const s = ((car.dist % L) + L) % L, i = Math.floor(s);
       let ahead = null, dS = 1e9;
@@ -472,10 +488,16 @@ export class Race {
         else if (car.stopT <= 0) this.finishStop(car);
         continue;
       }
-      if (vt > car.v) car.v = Math.min(vt, car.v + (13 * (1 - car.v / 92) + 1.5) * dt * (car.pace === 'push' ? 1.03 : 1) * (car.pass && !car.pass.abort ? 1.3 : 1) * (car.boostT > 0 ? 1.8 : 1));
+      if (T.relay && !car.pit && !car.finished) {
+        vt = this.changeOver(car, vt, dt);
+        if (car.swapT > 0) { car.v = 0; continue; }
+      }
+      if (vt > car.v) car.v = Math.min(vt, car.v + (13 * (1 - car.v / (T.vRef || 92)) + 1.5) * dt * (car.pace === 'push' ? 1.03 : 1) * (car.pass && !car.pass.abort ? 1.3 : 1) * (car.boostT > 0 ? 1.8 : 1));
       else car.v = Math.max(vt, car.v - 46 * dt);
       car.v = Math.max(0, car.v);
+      const wasGap = T.sky && T.gap[i];
       car.dist += car.v * dt;
+      if (T.sky) this.jump(car, wasGap, T.gap[Math.floor(((car.dist % L) + L) % L)]);
       car.tyre.fresh += car.v * dt;
       // tyre wear
       let wr = car.v * dt / (LIFE[car.tyre.c] * this.life * L) * this.wearMul;
@@ -515,9 +537,9 @@ export class Race {
         }
       }
       if (car.yieldT > 0) { car.yieldT -= dt; latT = car.yieldSide * 3.8; }
-      if (car.offT > 0) { car.offT -= dt; latT = car.offSide * (T.half + 2); }
+      if (car.offT > 0) { car.offT -= dt; latT = car.offSide * wide(T, 2); }
       if (car.failing) {
-        latT = car.failing.side * (T.half + 4);
+        latT = car.failing.side * wide(T, 4);
         car.failing.v = Math.max(0, car.failing.v - 6 * dt);
         if (car.failing.v <= 0.5 && (car.pit || Math.abs(car.lat - latT) < 0.6)) this.retire(car);
       }
@@ -820,7 +842,29 @@ export class Race {
     }
   }
 
+  // the raised track's relay: brake to your slot, stand still while the driver changes machine, and go. swapN
+  // counts the changes a driver has made; swapT is the time left in this one (js/sky/relay.js draws it)
+  changeOver(car, vt, dt) {
+    if (car.swapT > 0) { car.swapT -= dt; return 0; }
+    const T = this.track, n = car.swapN || 0, k = n % CHANGES.length, c = CHANGES[k];
+    const left = Math.floor(n / CHANGES.length) * T.L + slotOf(T.relay[c.id], car.i) - car.dist;
+    if (left > 0.05) return left < 400 ? Math.min(vt, Math.sqrt(2 * 13 * left) + 0.5) : vt;
+    car.swapN = n + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + (this.r() - 0.5) * 0.7;
+    return 0;
+  }
+
+  // the jump on the raised track: a car with charge left steers itself down onto the landing slope; one
+  // without comes down short, hard, and loses time
+  jump(car, was, now) {
+    if (now && !was) { car.short = car.ers < JUMP_NEEDS; if (!car.short) car.ers -= 0.03; car.tele.jumps = (car.tele.jumps || 0) + 1; }
+    else if (was && !now) {
+      if (car.short) { car.mistakeT = 1.3; car.mistakeV = car.v * 0.62; this.emit('mistake', `${car.code} lands short after the jump. Not enough battery!`, car); }
+      car.landT = this.t; car.short = false;
+    }
+  }
+
   maybeMistake(car, w, i) {
+    if (this.track.sky && (this.track.free[i])) return;
     let p = 0.00006;
     if (car.tyre.wear > 0.8) p *= 4;
     if (isDry(car.tyre.c) && w > 0.25) p *= 1 + 14 * (w - 0.2);
@@ -838,7 +882,7 @@ export class Race {
       // (over a full Grand Prix the drivers make many more mistakes, so fewer of them end in the wall)
       const out = isDry(car.tyre.c) && w > 0.5 && this.r() < (this.life > 1 ? 0.25 * 0.35 : 0.25);
       if (out) {
-        car.lat = car.offSide * (this.track.half + 6);
+        car.lat = car.offSide * wide(this.track, 6);
         this.retire(car, 'crash', `${car.name} (${car.code}) is in the barrier! Out of the race.`);
       } else this.emit('mistake', `${car.code} runs wide and loses time!`, car);
     } else {
@@ -849,6 +893,7 @@ export class Race {
 
   // things break: worn-out tyres puncture, and now and then an engine, battery or gearbox fails
   reliability(car, dt) {
+    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.free[i]) return; }
     const r = this.r;
     if (!car.puncture && car.tyre.wear > 0.98 && r() < 0.05 * dt * (1 + (car.tyre.wear - 0.98) * 40)) {
       car.puncture = true;
@@ -856,7 +901,7 @@ export class Race {
       car.pitReq = c; car.pitBy = 'puncture'; // not a call: the car has to come in
       this.emit('incident', `Puncture for ${car.code}! The tyres gave up. Limping back to the pits.`, car);
       // a bad one can spin the car into the gravel
-      if (r() < 0.12) { car.lat = (r() < 0.5 ? -1 : 1) * (this.track.half + 6); this.retire(car, 'crash', `${car.code} spins on the shredded tyre and hits the wall! Out.`); }
+      if (r() < 0.12) { car.lat = (r() < 0.5 ? -1 : 1) * wide(this.track, 6); this.retire(car, 'crash', `${car.code} spins on the shredded tyre and hits the wall! Out.`); }
       return;
     }
     // about one failure in 40 race starts per car, spread over the race
@@ -874,11 +919,12 @@ export class Race {
 
   // a touch while overtaking: usually just lost time, sometimes a car is out
   contact(car, o) {
+    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.free[i]) return; }
     const r = this.r;
     const victim = r() < 0.5 ? car : o, other = victim === car ? o : car;
     // a full Grand Prix has many more fights, so fewer touches end in the wall (the same draw either way)
     if (r() < (this.life > 1 ? 0.35 * 0.4 : 0.35)) {
-      victim.lat = (victim.lat >= 0 ? 1 : -1) * (this.track.half + 6);
+      victim.lat = (victim.lat >= 0 ? 1 : -1) * wide(this.track, 6);
       this.retire(victim, 'crash', `Contact between ${car.code} and ${o.code}! ${victim.code} is in the wall. Out of the race.`);
       other.mistakeT = 1.5; other.mistakeV = other.v * 0.6;
       if (!other.puncture && r() < 0.4) { other.puncture = true; other.pitReq ||= isDry(other.tyre.c) ? this.dryChoice(other) : other.tyre.c; this.emit('incident', `${other.code} has a puncture after the contact.`, other); }
@@ -966,7 +1012,7 @@ export class Race {
   separate() {
     const L = this.track.L, room = this.track.half - 1.4;
     // cars in the pit lane count too (a stopped car sits in its box, out of the way)
-    const cars = this.cars.filter((c) => !c.dnf && !c.finished && c.dist > 0 && !(c.stopT > 0));
+    const cars = this.cars.filter((c) => !c.dnf && !c.finished && c.dist > 0 && !(c.stopT > 0) && !(this.track.dock && this.track.dock[Math.floor(c.dist % L)]));
     for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
       const A = cars[a], B = cars[b];
       let d = (A.dist - B.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;

@@ -4,6 +4,7 @@
 // No Three.js here, so Node can generate and test tracks.
 import { rng, clamp } from './rng.js';
 import { pieceLayout, styleFor } from './layout.js';
+import { sampleSky } from './sky/skytrack.js';
 
 const A_LAT = 33;      // cornering grip, m/s² (about 3.4 g)
 const BRAKE = 40;      // braking, m/s²
@@ -224,6 +225,7 @@ export function generateTrack(seed, venue = {}, version = 2) {
 
 // position at a fractional distance along the lap (m), with a lateral offset (m, + is left)
 export function sampleTrack(T, s, lat, out) {
+  if (T.sky) return sampleSky(T, s, lat, out);   // a raised road: out also gets y and the road's own directions
   const N = T.N;
   s = ((s % N) + N) % N;
   const i = Math.floor(s), j = (i + 1) % N, f = s - i;

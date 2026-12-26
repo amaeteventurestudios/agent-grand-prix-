@@ -71,7 +71,7 @@ export function serve(port = PORT) {
         let k = room.seats.findIndex((s) => s && s.uid === me);
         if (k < 0) k = room.seats.findIndex((s) => !s);
         if (k < 0) return send(res, 409, { error: 'the grid is full', ...view(room, me) });
-        room.seats[k] = { uid: me, team: j.team, dna: j.dna || null, car: j.car || 'falcon', auto: !!j.auto };
+        room.seats[k] = { uid: me, team: j.team, dna: j.dna || null, car: 'hypercar', auto: !!j.auto };
         tell(room, 'seats', view(room, null));
         return send(res, 200, view(room, me));
       }

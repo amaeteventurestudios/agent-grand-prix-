@@ -228,12 +228,20 @@ export class World {
     this.buildPits(r);
     this.crowdLight = new THREE.Color().setScalar({ day: 1, dusk: 0.78, night: 0.82, midnight: 0.95 }[venue.time] ?? 1);
     this.buildStands(r);
-    this.trackside = new Trackside(this, rng(hashString(venue.id + '-trackside')));
+    this.buildTrackside();
     this.buildScenery(r);
     this.buildCars();
     this.buildFx();
     this.setWeather(0, 0);
   }
+
+  buildTrackside() { this.trackside = new Trackside(this, rng(hashString(this.venue.id + '-trackside'))); }
+
+  // Where things go relative to a car. The raised track (js/sky/skyworld.js) replaces these three, because
+  // there a car can be high up, banked or upside down.
+  seat() {}                                                                                   // the car itself, after it is placed flat
+  above(v, g, h) { v.set(g.position.x, h, g.position.z); }                                    // a point over a car (its tag)
+  under(m, g) { m.position.set(g.position.x, 0.14, g.position.z); m.rotation.y = g.rotation.y; }   // a mark on the road under it (its ring)
 
   // distance from a point to the nearest bit of track (approximate, fast)
   buildDistance() {
@@ -799,8 +807,8 @@ export class World {
     };
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pv = new THREE.Vector3(), sv = new THREE.Vector3(), cc = new THREE.Color();
     const draw = (kit) => {
-      const spots = place(kit);
-      const mat = facadeMaterial(this.pal, { glass: '#2f6fa8', glass2: '#3f8f8a', lit: 0.22, key: 'kit', instanced: true, kit, sun: [this.sunDir, this.pal.sun] });
+      const spots = this.placeCity ? this.placeCity(kit.designs) : place(kit);
+      const mat = facadeMaterial(this.pal, { glass: this.glass?.[0] || '#2f6fa8', glass2: this.glass?.[1] || '#3f8f8a', lit: 0.22, key: 'kit', instanced: true, kit, sun: [this.sunDir, this.pal.sun] });
       const out = [];
       for (const d of kit.designs) for (const lod of [0, 1]) {
         const L = spots.filter((o) => o.d === d && o.lod === lod); if (!L.length) continue;
@@ -1051,7 +1059,7 @@ export class World {
     this.scene.add(this.scCar);
     // the modelled safety car (art/cars/safety.py, a luxury grand tourer) replaces the box once loaded:
     // it keeps its own colours, and its two roof lamps flash with the same materials
-    loadGLB('vehicles/safety/safety').then((root) => {
+    if (!this.T.sky) loadGLB('vehicles/safety/safety').then((root) => {
       if (this.disposed) return;
       root.updateMatrixWorld(true);
       const L = root.getObjectByName(`safety_LOD${this.lite ? 1 : 0}`);
@@ -1329,13 +1337,14 @@ export class World {
         o.snu = clamp(o.snu + o.snv * h, nu - 1.5, nu + 1.5);   // in a jam it trails by no more than this
         d += nu - o.snu;
       } else { o.snu = nu; o.snv = 0; }
+      o.d = d;
       sampleTrack(T, d, lat, tmp);
       const g = o.group;
       g.visible = !(c.dnf && c.cleared) && !this.hideCars?.has(c.id); // marshals have taken it away
       g.position.set(tmp.x, c.stopT > 0 ? 0.11 : 0.02, tmp.z);   // up on the jacks during a stop
       // after the flag the podium celebration drives the top three itself (js/ceremony.js)
       const pose = this.carPose?.get(c.id);
-      if (pose) { g.position.set(pose.x, 0.02, pose.z); g.rotation.y = pose.ry; o.body.rotation.set(0, 0, 0); o.body.position.y = 0; o.tag.visible = false; continue; }
+      if (pose) { g.position.set(pose.x, 0.02, pose.z); g.rotation.set(0, pose.ry, 0); o.body.rotation.set(0, 0, 0); o.body.position.y = 0; o.tag.visible = false; continue; }
       // the nose follows the smoothed sideways speed, eased again so it never snaps
       const wantYaw = run ? Math.atan2(o.svl, Math.max(c.v, 3)) * 0.8 : 0;
       o.syaw = run && o.syaw !== undefined ? o.syaw + (wantYaw - o.syaw) * Math.min(1, dt * Math.max(1, speed) * 6) : wantYaw;
@@ -1349,6 +1358,7 @@ export class World {
         yaw = o.pyaw;
       } else o.pyaw = undefined;
       g.rotation.y = -Math.atan2(tmp.tz, tmp.tx) - yaw;
+      this.seat(o, c, tmp, yaw, dt * speed, race);
       // the body on its springs: it leans out of a corner, dips its nose under braking and squats
       // as it accelerates, and skips a little over the kerbs (looks only: the race engine decides)
       if (dt > 0 && !c.dnf) {
@@ -1373,20 +1383,18 @@ export class World {
         const k = px / H * 2 * Math.tan(camera.fov * Math.PI / 360) / 0.04;
         // only your two cars (and a car you chose to follow) carry a tag: the rest of the field stays clean
         o.tag.visible = dcam > 14 && key;
-        o.tag.position.set(g.position.x, 2.8, g.position.z);
+        this.above(o.tag.position, g, 2.8);
         // names when the camera is close enough; on a phone only for your cars
         const wantFull = key || (!far && dcam < 110 && !phone);
         if (o.tag.visible) tags.push({ o, pos: c.pos, sel, mine, key, wantFull, scaleY: 0.04 * k, hPx: px, rank: sel ? -2 : mine ? -1 : c.pos });
       }
       if (c.id === selectedId) {
         this.gauge(this.ring, mineIds.includes(c.id) ? c : null);
-        this.ring.position.set(g.position.x, 0.14, g.position.z); this.ring.rotation.y = g.rotation.y;
-        this.halo.position.copy(this.ring.position); this.halo.rotation.y = g.rotation.y;
+        this.under(this.ring, g); this.under(this.halo, g);
       } else if (mineIds.includes(c.id) && g.visible && mr < 2) {
         const { r, h } = this.mineRings[mr++];
         this.gauge(r, c);
-        r.position.set(g.position.x, 0.14, g.position.z); r.rotation.y = g.rotation.y;
-        h.position.copy(r.position); h.rotation.y = g.rotation.y;
+        this.under(r, g); this.under(h, g);
         r.visible = h.visible = true;
       }
     }
@@ -1402,6 +1410,7 @@ export class World {
     if (sc) {
       sampleTrack(T, sc.dist, T.ideal[Math.floor(((sc.dist % T.L) + T.L) % T.L)] * 0.4, tmp);
       this.scCar.position.set(tmp.x, 0.02, tmp.z); this.scCar.rotation.y = -Math.atan2(tmp.tz, tmp.tx);
+      this.seat({ group: this.scCar }, null, tmp, 0, dt * speed, race);
       const ph = Math.floor(performance.now() / 180) % 2;
       this.scLamps[0].color.set(ph ? '#ffb020' : '#4a2a00'); this.scLamps[1].color.set(ph ? '#4a2a00' : '#ffb020');
     }
@@ -1441,7 +1450,7 @@ export class World {
       this.rainLines.geometry.attributes.position.needsUpdate = true;
     }
     // spray
-    const S = this.spray, sprayOn = race.wet > 0.25;
+    const S = this.spray, sprayOn = race.wet > 0.25 && !T.sky;
     this.sprayPts.material.opacity = clamp((race.wet - 0.2) * 1.1, 0, 0.7);
     this.sprayPts.visible = sprayOn;
     if (sprayOn) {
@@ -1468,7 +1477,7 @@ export class World {
       this.sprayPts.geometry.attributes.position.needsUpdate = true;
     }
     // sparks, on a dry track only
-    const K = this.sparks, dry = race.wet < 0.15 && dt > 0;
+    const K = this.sparks, dry = race.wet < 0.15 && dt > 0 && !T.sky;
     if (dry) {
       for (const c of race.cars) {
         if (c.v < 66 || c.pit || c.dnf || Math.random() > (this.lite ? 0.12 : 0.3)) continue;

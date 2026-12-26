@@ -55,7 +55,7 @@ function groq(model, sys, msg) { return openaiLike('https://api.groq.com/openai/
 const v = VENUES.find((x) => x.id === 'lagos') || VENUES[0];
 const moments = [];
 for (const [seed, steps] of [[91, 900], [91, 4000], [55, 7000], [202, 2500], [11, 9000], [77, 5500]]) {
-  const R = setupRace({ venue: v, seed, team: JSON.parse(JSON.stringify(DEFAULT_TEAM)), startCompounds: { 'you-0': 'S', 'you-1': 'H' }, auto: false, car: 'peregrine', laps: raceLaps(trackFor(v), 'medium') }).make();
+  const R = setupRace({ venue: v, seed, team: JSON.parse(JSON.stringify(DEFAULT_TEAM)), startCompounds: { 'you-0': 'S', 'you-1': 'H' }, auto: false, car: 'hypercar', laps: raceLaps(trackFor(v), 'medium') }).make();
   R.start(); for (let i = 0; i < steps && !R.done; i++) R.step();
   for (const id of ['you-0', 'you-1']) { const c = R.byId.get(id); if (!c.dnf && !c.finished) moments.push(read(R, c)); }
 }

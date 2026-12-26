@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { sampleTrack } from './track.js';
+import { skyCam, skyStations } from './sky/skycams.js';
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,6 +88,7 @@ export class Cams {
       const p = sampleTrack(T, s, sd * (T.half + world.runoff + 9), {});
       this.tv.push({ s, pos: new THREE.Vector3(p.x, 7 + (k % 3) * 3, p.z) });
     }
+    if (T.sky) this.tv = skyStations(T);
     this.controls.target.copy(world.center);
     this.fitOverview(true);
   }
@@ -122,7 +124,7 @@ export class Cams {
 
   // the director's aerial shot: glide up over one or two cars for a few seconds, then back to Live
   drone(ids, dur) {
-    if (this.mode !== 'live' && this.mode !== 'drone') return false;
+    if ((this.mode !== 'live' && this.mode !== 'drone') || this.world?.T.sky) return false;
     this.droneIds = ids; this.droneT = dur; this.dAng = undefined;
     if (this.mode === 'live') { this.mode = 'drone'; this.camera.near = 1; this.camera.updateProjectionMatrix(); }
     return true;
@@ -174,6 +176,8 @@ export class Cams {
   update(dt, sel) {
     if (this.mode === 'free') return; // tests place the camera themselves
     const follow = this.mode !== 'overview' && !!sel;
+    // on the raised track the cameras ride with the road, whichever way up it is
+    if (this.world?.T.sky) { if (follow && skyCam(this, dt, sel)) { this.swung = false; return; } this.camera.up.set(0, 1, 0); }
     // each camera works from where it would be without the look-around swing
     if (follow && this.swung) this.camera.position.copy(this.basePos);
     const fovBase = this.fovBase;
@@ -272,8 +276,10 @@ export class Cams {
       pos = v1.copy(p).addScaledVector(f, -back).addScaledVector(up, low ? 3.4 : 5.2);
       look = p.clone().addScaledVector(f, low ? 12 : 9).addScaledVector(up, low ? 1.2 : 1.4);
     } else if (this.mode === 'fpv') {
-      pos = v1.copy(p).addScaledVector(f, 0.98).addScaledVector(up, 1.02);
-      look = p.clone().addScaledVector(f, 30).addScaledVector(up, 0.7);
+      // the modelled car has a closed, tinted canopy: its camera sits just above the glass
+      const low = !!this.world.fleets?.size;
+      pos = v1.copy(p).addScaledVector(f, low ? 1.35 : 0.98).addScaledVector(up, low ? 1.42 : 1.02);
+      look = p.clone().addScaledVector(f, 30).addScaledVector(up, low ? 0.8 : 0.7);
       fov = c.aspect < 0.8 ? 82 : 68;
       c.position.copy(pos); this.look.copy(look); c.lookAt(look);
       if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); }

@@ -25,7 +25,7 @@ const ta = async (name, fn) => { await fn(); ok++; console.log('  ok', name); };
 // ---------- the record a browser keeps so a race survives a refresh (`live` in js/main.js) ----------
 const DAY = 7, venue = dailyVenue(DAY), seed = hashString('daily-' + DAY);
 function raceAndRecord(calls = [], len = 'short') {
-  const args = { team: structuredClone(DEFAULT_TEAM), startCompounds: {}, auto: true, dna: null, car: 'falcon', ...(len === 'full' ? { laps: raceLaps(trackFor(venue), 'full') } : {}) };
+  const args = { team: structuredClone(DEFAULT_TEAM), startCompounds: {}, auto: true, dna: null, car: 'hypercar', ...(len === 'full' ? { laps: raceLaps(trackFor(venue), 'full') } : {}) };
   const R = setupRace({ venue, seed, ...args, laps: raceLaps(trackFor(venue), len) }).make();
   R.start();
   const cmds = []; let n = 0, guard = 0, k = 0;
@@ -82,7 +82,7 @@ t('Driver DNA outside the bounds is put back inside them', () => {
 await ta('the race your agent ran while you were away checks out too', async () => {
   const { agentRace } = await import('../../js/agent.js');
   const { DEFAULT_TEAM } = await import('../../js/game.js');
-  const out = agentRace({ venue, seed, team: structuredClone(DEFAULT_TEAM), dna: null, car: 'falcon',
+  const out = agentRace({ venue, seed, team: structuredClone(DEFAULT_TEAM), dna: null, car: 'hypercar',
     laps: raceLaps(trackFor(venue), 'short'), playbook: { orders: 'hold' }, label: 'Daily' });
   assert.equal(verify(DAY, out.rec).best, out.best, 'the standing order and every call are in the record');
 });
