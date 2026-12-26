@@ -9,6 +9,7 @@ import { simInputs, slotOf, lockForRace } from './dna.js';
 import { weatherFor } from './weather.js';
 import { teamCars } from './carspec.js';
 import { bestSetup } from './rnd.js';
+import { skyTrack } from './sky/skytrack.js';
 
 export const EPOCH = Date.UTC(2026, 9, 23); // Daily Grand Prix #1: 23 October 2026, Abuja
 
@@ -35,7 +36,9 @@ export function useLayout(n) { layoutNow = n === 1 ? 1 : LAYOUT; }
 export const layoutInUse = () => layoutNow;
 const trackCache = new Map();
 export function trackFor(venue, layout = layoutNow) {
+  if (venue.sky) layout = 'sky' + venue.topFeet;   // the raised practice track: designed, not generated
   const key = venue.id + '|' + layout;
+  if (!trackCache.has(key) && venue.sky) trackCache.set(key, skyTrack(venue));
   if (!trackCache.has(key)) {
     const seed = hashString(layout === 1 ? venue.id + '-layout-1' : layoutSeedKey(venue.id));
     trackCache.set(key, Object.assign(generateTrack(seed, venue, layout), { venueId: venue.id }));

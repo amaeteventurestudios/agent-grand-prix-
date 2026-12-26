@@ -39,6 +39,7 @@ import { Brain, intent as brainIntent, read as brainRead } from './brain.js';
 import { plans as briefPlans } from './briefing.js';
 import { LESSONS, Lesson, lessonById, fill, progress, complete, doneCount } from './academy.js';
 import { createDesk } from './desk.js';
+import { SKY } from './sky/venue.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -46,6 +47,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
 const lite = params.has('lite') || touch;
+// the 2091 practice track (js/sky): only with ?practice, or from practice.html; the rest of the game never sees it
+const PRACTICE = !!window.AGP_PRACTICE || params.has('practice');
+const sky = PRACTICE ? await import('./sky/practice.js') : null;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Driver DNA: ?dna=off races with the engine's own driving (the rollback switch)
 const dnaOn = params.get('dna') !== 'off';
@@ -86,7 +90,7 @@ function loadVenue(venue) {
   stopCere();
   if (world && world.venue.id === venue.id && world.T === trackFor(venue)) return;
   if (world) world.dispose();
-  world = new World(renderer, venue, trackFor(venue), { lite, car: carModel() });
+  world = new (venue.sky && sky ? sky.SkyWorld : World)(renderer, venue, trackFor(venue), { lite, car: carModel() });
   cams.setWorld(world);
   resize();
 }
@@ -96,7 +100,7 @@ function attract() {
   useLayout();
   stopCere();
   G.attract = true; G.ended = false; sound.stop(); music.play(1.5); live.clear(); G.room = null; stopListening(); G.lesson = null; lessonCard(null);
-  const n = dayNumber(), venue = dailyVenue(n);
+  const n = dayNumber(), venue = PRACTICE ? SKY : dailyVenue(n);
   loadVenue(venue);
   const setup = setupRace({ venue, seed: hashString('attract-' + n), team: team(), withPlayer: false, laps: 30, car: carModel() || 'falcon' });
   G.race = setup.make(); G.setup = setup; G.venue = venue; G.evIdx = 0;
@@ -120,7 +124,7 @@ function attract() {
 // same race. So the browser keeps the setup, every call you made (with the engine step it was made
 // on) and how far the race has run; after a refresh the race is rebuilt and run forward to that
 // point in a blink. Saved on this device only; across devices needs the game server.
-const LIVE_KEY = 'agp.live.v1';
+const LIVE_KEY = PRACTICE ? 'agp.practice.v1' : 'agp.live.v1';
 const live = {
   rec: null,
   track(R, args, saved) {
@@ -255,7 +259,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && G.
 addEventListener('pagehide', () => live.save(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) live.save(true); });
 function resumeRace(saved) {
-  const v = VENUES.find((x) => x.id === saved.venue); if (!v) return false;
+  const v = venueById(saved.venue); if (!v) return false;
   // a live race is rejoined from its room, which holds every call; the browser's own copy isn't needed
   if (saved.kind === 'live') { readRoom(saved.args.room).then((r) => { if (r && r.you >= 0 && !r.error) liveStart(r); else { live.clear(); attract(); } }); return true; }
   Object.assign(G, { kind: saved.kind, venue: v, seed: saved.seed, round: saved.round, day: saved.day, laps: saved.laps });
@@ -1823,6 +1827,7 @@ const icon = (k) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">${IC
 // and every way to race; the Anti-Bot Pass sits on the right, Get the app and Join us in the middle. On a phone
 // the panel shows Continue and the main modes (the rest behind "All modes"), and can be tucked away to watch.
 function home() {
+  if (PRACTICE) return sky.home({ show, hide, team: team(), venue: SKY, start: freePractice, laps: G.laps });
   if (appOn()) return appTab(G.tab);
   const n = dayNumber(), dv = dailyVenue(n), done = S.daily.days[n], first = firstVisit();
   const sv = CALENDAR[(S.season.round - 1) % CALENDAR.length], seasonOver = S.season.round > CALENDAR.length;
@@ -3480,7 +3485,7 @@ function winSheet(back) {
 
 
 const FEATURED = ['monaco', 'singapore'];
-const venueById = (id) => VENUES.find((v) => v.id === id);
+const venueById = (id) => (PRACTICE && id === SKY.id ? SKY : VENUES.find((v) => v.id === id));
 const quickO = (v) => ({ kind: 'quick', venue: v, seed: hashString('quick-' + v.id + '-' + Date.now()) });
 function quickPick() { pre({ kind: 'quick' }, 'circuit'); }
 // Race again: last quick race's circuit, tyres and calls, straight to the grid
@@ -3509,11 +3514,11 @@ function justRace() {
 
 // Free practice: your two cars in a medium-length race at Sakhir with the coach on, every speed
 // allowed and nothing at stake (no points, starts or trophies)
-function freePractice() {
-  const v = venueById('sakhir');
+function freePractice(laps) {
+  const v = PRACTICE ? SKY : venueById('sakhir');
   live.clear();
   Object.assign(G, { kind: 'practice', venue: v, seed: hashString('practice-' + Date.now()), round: null, day: null });
-  G.laps = raceLaps(trackFor(v), 'medium');
+  G.laps = PRACTICE ? laps || 4 : raceLaps(trackFor(v), 'medium');
   G.coach = true;
   startRace({}, false);
 }
@@ -4023,7 +4028,7 @@ function pauseMenu() {
   $('#pHelp').addEventListener('click', () => helpSheet(pauseMenu));
   $('#pVoice').addEventListener('click', () => voiceSheet(pauseMenu));
   $('#pDna').addEventListener('click', () => studio(pauseMenu, true));
-  $('#pRestart').addEventListener('click', () => (G.kind === 'academy' && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice() : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres')));
+  $('#pRestart').addEventListener('click', () => (G.kind === 'academy' && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice(G.laps) : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres')));
   $('#pAcademy').addEventListener('click', () => academyHome(pauseMenu));
   $('#pAgents')?.addEventListener('click', () => { handTeam(!agentsOn()); resume(); });
   $('#pFinish')?.addEventListener('click', finishNow);
@@ -4074,7 +4079,7 @@ function pauseDesk() {
   $('#pAcademy').addEventListener('click', () => academyHome(pauseMenu));
   $('#pAgents')?.addEventListener('click', () => { handTeam(!agentsOn()); resume(); });
   $('#pFinish')?.addEventListener('click', finishNow);
-  const restart = () => (lesson && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice() : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres'));
+  const restart = () => (lesson && G.lessonId ? startLesson(G.lessonId) : G.kind === 'practice' ? freePractice(G.laps) : pre({ kind: G.kind, venue: G.venue, seed: G.seed, round: G.round, day: G.day }, 'tyres'));
   const quit = () => { lightsTimers.forEach(clearTimeout); $('#lights').hidden = true; attract(); };
   const confirm = (text, go) => {
     const c = $('.pm-confirm', sh); c.hidden = false; $('p', c).textContent = text; $('.pm-yes', c).focus();
@@ -4346,7 +4351,8 @@ function resultsView() {
     const r = b.dataset.r;
     if (r === 'next') { const v = CALENDAR[S.season.round - 1]; pre({ kind: 'season', venue: v, seed: hashString(`season-${S.season.no}-${S.season.round}`), round: S.season.round }); }
     if (r === 'share') shareSheet(share, results);
-    if (r === 'again') pre({ kind: G.kind === 'season' ? 'quick' : G.kind, venue: G.venue, seed: G.kind === 'daily' || G.kind === 'dailyfull' ? G.seed : hashString('quick-' + Date.now()), day: G.day }, 'tyres');
+    if (r === 'again' && G.kind === 'practice') freePractice(G.laps);
+    else if (r === 'again') pre({ kind: G.kind === 'season' ? 'quick' : G.kind, venue: G.venue, seed: G.kind === 'daily' || G.kind === 'dailyfull' ? G.seed : hashString('quick-' + Date.now()), day: G.day }, 'tyres');
     if (r === 'standings') standings();
     if (r.startsWith('dp:')) driverSheet(r.slice(3), resultsView);
     if (r === 'board') boardSheet(G.day || dayNumber(), resultsView, G.kind === 'dailyfull' ? 'full' : 'human');
@@ -4433,7 +4439,7 @@ window.__agp = {
   ff(sec) { const R = G.race; for (let i = 0; i < sec / DT && !R.done; i++) R.step(); tick(); },
   start(kind = 'daily', id, length) {
     S.team ||= DEFAULT_TEAM;
-    const n = dayNumber(), v = id ? VENUES.find((x) => x.id === id) : dailyVenue(n);
+    const n = dayNumber(), v = id ? venueById(id) : dailyVenue(n);
     Object.assign(G, { kind, venue: v, seed: hashString((kind === 'daily' ? 'daily-' : 'quick-') + (kind === 'daily' ? n : v.id)), day: n, round: kind === 'season' ? S.season.round : null });
     G.laps = length ? raceLaps(trackFor(v), length) : null; startRace({}, false); lightsSequence(true);
   },
@@ -4452,6 +4458,7 @@ window.__agp = {
   get race() { return G.race; }, get world() { return world; }, renderer, camera, cams, THREE,
 };
 
+sky?.words();
 { const saved = live.load(); if (!(saved && resumeRace(saved))) attract(); agentCatchUp(); bootDone(); }
 // an account, when the service is running: a guest at first, so nothing is asked of a new player
 accountStart(S).then((fromServer) => {

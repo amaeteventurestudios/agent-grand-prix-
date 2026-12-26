@@ -1,0 +1,35 @@
+// The raised 2091 track: the shape keeps to its rules, and a full race runs on it with every special piece used.
+import assert from 'node:assert';
+import { skyTrack } from '../../js/sky/skytrack.js';
+import { SKY } from '../../js/sky/venue.js';
+import { VENUES } from '../../js/data.js';
+import { setupRace, DEFAULT_TEAM } from '../../js/game.js';
+import { KICKS } from '../../js/sim.js';
+
+const T = skyTrack(SKY), N = T.N, FT = 0.3048;
+let n = 0; const ok = (t, f) => { f(); n++; console.log('  ok', t); };
+ok('it is not in the calendar', () => assert(!VENUES.some((v) => v.id === SKY.id)));
+ok('about five miles, 600 feet at the top', () => {
+  assert(Math.abs(N / 1609 - 5.2) < 0.4); const top = Math.max(...T.y) - Math.min(...T.y);
+  assert(top <= 605 * FT && top > 520 * FT, `top ${top}`);
+});
+ok('the lap closes, without a step', () => { for (let i = 0; i < N; i++) { const j = (i + 1) % N; assert(Math.hypot(T.x[j] - T.x[i], T.y[j] - T.y[i], T.z[j] - T.z[i]) < 1.2, `at ${i}`); } });
+ok('no slope over ten degrees', () => { for (let i = 0; i < N; i++) assert(Math.abs(Math.asin(T.fy[i])) < 10 * Math.PI / 180, `at ${i}`); });
+ok('the start straight is level at height 0', () => { for (let s = -300; s < 200; s++) { const i = (s + N) % N; assert(Math.abs(T.y[i]) < 0.6 && T.uy[i] > 0.99, `at ${s}`); } });
+ok('one jump under 900 feet, one upside-down stretch', () => {
+  const runs = (f) => { let c = 0, m = 0, len = 0; for (let i = 0; i < N; i++) { if (f(i)) { if (!len) c++; m = Math.max(m, ++len); } else len = 0; } return [c, m]; };
+  const [g, gl] = runs((i) => T.gap[i]), [u, ul] = runs((i) => T.uy[i] < -0.9);
+  assert.deepEqual([g, u], [1, 1]); assert(gl <= 900 * FT); assert(ul / T.v[Math.round(T.marks.over[0])] < 10);
+});
+ok('a lower topFeet lowers the whole lap', () => assert(Math.max(...skyTrack({ ...SKY, topFeet: 300 }).y) < 310 * FT));
+ok('boost kicks follow 20, 10, 5, 16, 8, 4, 2, 1', () => assert.deepEqual(KICKS, [20, 10, 5, 16, 8, 4, 2, 1]));
+ok('a four-lap race finishes, the same way twice, and nobody stops in the air', () => {
+  const run = () => {
+    const R = setupRace({ venue: SKY, seed: 42, team: DEFAULT_TEAM, laps: 4, car: 'falcon' }).make(); R.start();
+    let k = 0; while (!R.done && k++ < 20 * 900) { R.step(); if (k === 1200) R.command('you-0', { boost: 8 }); for (const c of R.cars) if (c.dnf) { const i = Math.floor(((c.dist % N) + N) % N); assert(!T.gap[i] && !T.hold[i]); } }
+    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3));
+    return R.order.map((c) => c.id).join();
+  };
+  assert.equal(run(), run());
+});
+console.log(`sky: ${n} checks passed`);

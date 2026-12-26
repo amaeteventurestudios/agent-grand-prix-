@@ -133,7 +133,7 @@ export function liveryMaterial(env) {
 }
 
 // an environment map from the venue's own sky, so paint and glass reflect the right colours
-function skyEnv(renderer, world) {
+export function skyEnv(renderer, world) {
   const s = new THREE.Scene(), sky = world.sky.clone();
   sky.scale.setScalar(40 / 4000); s.add(sky);
   const g = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: world.venue.time === 'night' ? '#15171c' : '#5d6168' }));

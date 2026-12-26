@@ -1750,3 +1750,7 @@ html.dk .sec-tick { left: 16px; bottom: 74px; }
 .rnd-up .up-top { font: 600 12px var(--f-ui); color: var(--mute); padding: 6px 4px; }
 .rnd-line { margin: 0 0 8px; font: 600 13px var(--f-ui); }
 @media (max-width: 560px) { .vpick.setups { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vpick.setups button:first-child { grid-column: 1 / -1; } }
+
+/* the 2091 practice page (js/sky/practice.js) */
+.sky-back { position: absolute; top: 12px; left: 12px; z-index: 30; }
+.sky-home .seg { margin: 6px 0 14px; }
