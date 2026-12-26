@@ -1,23 +1,6 @@
 # Art pipeline
 
-Cars are modelled by Python scripts that run inside Blender 4.2 LTS with no screen. Nothing is drawn by hand, so any car can be rebuilt from its script.
-
-- `cars/carkit.py`: shared helpers (lofted cross-sections, wings, fenders, wheels, livery mask). Cars use the game's car frame: X forward, Y left, Z up, wheels at x = ±1.55 and y = ±0.83, radius 0.34.
-- `cars/<name>.py`: one car, built at three levels of detail.
-- `cars/build.py`: builds a car, saves `cars/<name>.blend` and exports `assets/vehicles/<name>/<name>.glb`.
-- `cars/render.py`: renders a four-view check sheet with a team livery.
-
-```
-blender -b --factory-startup -P art/cars/build.py -- falcon
-npx gltfpack@0.22.0 -i assets/vehicles/falcon/falcon.glb -o assets/vehicles/falcon/falcon.glb -cc -kn -km -vp 14 -vn 8 -vc 8
-blender -b art/cars/falcon.blend -P art/cars/render.py -- /tmp/falcon 0 '#c6f53a' '#1b1d22'
-```
-
-`cars/hero.py` renders the phone app's car pictures (`assets/cars/hero/<name>.webp`): a low three-quarter view in a dark cobalt studio with a glossy floor, a blue rim light and a lime kicker, in the brand livery.
-
-```
-blender -b art/cars/falcon.blend -P art/cars/hero.py -- /tmp/falcon.png '#1f4fd8' '#0e1424' '#c6ff3d' 1200 675
-```
+The three race machines (hypercar, boat, eVTOL) are in `vehicles/`, each with its own sources: see `vehicles/README.md` and `docs/CARS.md`. Everything is modelled by Python scripts that run inside Blender with no screen, so any of it can be rebuilt from its script. `cars/carkit.py` has the older shared helpers, still used by the safety car.
 
 The safety car (`cars/safety.py`) is built and exported by its own script: a long-bonnet grand tourer in its own colours (vertex colour is the real colour), with roof lamps `lamp_L` and `lamp_R` as separate meshes the game flashes.
 

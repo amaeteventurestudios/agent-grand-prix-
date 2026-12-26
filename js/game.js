@@ -7,7 +7,7 @@ import { Race, qualify, lapsFor } from './sim.js';
 import { qualiPlan } from './quali.js';
 import { simInputs, slotOf, lockForRace } from './dna.js';
 import { weatherFor } from './weather.js';
-import { teamCars } from './carspec.js';
+import { teamCars, CAR } from './carspec.js';
 import { bestSetup } from './rnd.js';
 import { skyTrack } from './sky/skytrack.js';
 
@@ -120,12 +120,12 @@ export function setupRace({ venue, seed, team, withPlayer = true, laps, startCom
   const track = trackFor(venue);
   const L = laps || lapsFor(track);
   const entries = seats ? shareTeams(seatRoster(seats)) : roster(team, withPlayer);
-  const cars = car === undefined && !seats ? null : teamCars(TEAMS.map((t) => t.id), car || 'falcon');
+  const cars = car === undefined && !seats ? null : teamCars(TEAMS.map((t) => t.id));
   const pickFor = {};
   for (const e of entries) {
     if (e.seat) {
       // a person's car in a live race: their own car model, their own Driver DNA, their own calls
-      e.team.car = e.car = e.seat.car || 'falcon'; e.auto = !!e.seat.auto;
+      e.team.car = e.car = CAR; e.auto = !!e.seat.auto;
       if (e.seat.dna) { const p = lockForRace(e.seat.dna)[e.di ? 'car2' : 'car1']; e.dna = simInputs(p); e.dnaProfile = p; }
       continue;
     }

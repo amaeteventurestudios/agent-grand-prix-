@@ -5,7 +5,7 @@ import { SKY } from '../../js/sky/venue.js';
 import { VENUES } from '../../js/data.js';
 import { setupRace, DEFAULT_TEAM } from '../../js/game.js';
 import { KICKS } from '../../js/sim.js';
-import { Relay, CAR, BOAT, PLANE } from '../../js/sky/relay.js';
+import { Relay, CHANGES, phases, CAR, BOAT, PLANE } from '../../js/sky/relay.js';
 
 const T = skyTrack(SKY), N = T.N, FT = 0.3048;
 let n = 0; const ok = (t, f) => { f(); n++; console.log('  ok', t); };
@@ -23,26 +23,31 @@ ok('one jump under 900 feet, one upside-down stretch', () => {
   assert.deepEqual([g, u], [1, 1]); assert(gl <= 900 * FT); assert(ul / T.v[Math.round(T.marks.over[0])] < 10);
 });
 ok('a lower topFeet lowers the whole lap', () => assert(Math.max(...skyTrack({ ...SKY, topFeet: 300 }).y) < 310 * FT));
-ok('a lap goes car, boat, car, aircraft, car, and nothing jumps out of place', () => {
+ok('a lap goes car, boat, aircraft, car, and nothing jumps out of place', () => {
   const R = new Relay(T);
   for (let i = 0; i < 20; i++) {
-    const seq = []; let a = null, packs = 0, was = -1;
+    const seq = []; let a = null;
     for (let d = N; d < 2 * N; d++) {
       const p = R.pose(i, d, 2), m = p.main;
       if (!seq.length || seq[seq.length - 1] !== m.kind) seq.push(m.kind);
-      if (a && a.kind === m.kind) assert(Math.hypot(m.s - a.s - 1, m.lat - a.lat, m.lift - a.lift) < 0.6, `car ${i} at ${d - N}`);
-      if (p.pack >= 0 && was < 0) packs++; was = p.pack; a = m;
+      if (a && a.kind === m.kind) assert(Math.hypot(m.s - a.s - 1, m.lat - a.lat, m.lift - a.lift) < 1.2, `car ${i} at ${d - N}`);
+      a = m;
       for (const o of [m, ...p.others]) { const s = Math.floor(((o.s % N) + N) % N); assert(o.kind !== CAR || T.deck[s] || T.gap[s], `a car with no road at ${s}`); }
+      if (m.kind === PLANE && m.s % N > T.marks.pier2[1] + 90 && m.s % N < T.marks.pad[0] - 80) assert(m.lift >= 10, `an aircraft low at ${d - N}`);
     }
-    assert.deepEqual(seq, [CAR, BOAT, CAR, PLANE, CAR]); assert.equal(packs, 4);
+    assert.deepEqual(seq, [CAR, BOAT, PLANE, CAR]);
   }
 });
+ok('at a change the parts follow each other, and the next racer is in before it leaves', () => CHANGES.forEach((c, k) => {
+  const s = Array.from({ length: 80 }, (_, j) => phases(k, j / 79 * c.sec, c.sec)), done = s.at(-1);
+  assert(done.inB && done.run === 1 && done.into === 1); for (const p of s) assert(!(p.run > 0 && p.out < 1) && !(p.into > 0 && p.run < 1) && !(p.up > 0 && !p.inB));
+}));
 ok('boost kicks follow 20, 10, 5, 16, 8, 4, 2, 1', () => assert.deepEqual(KICKS, [20, 10, 5, 16, 8, 4, 2, 1]));
 ok('a four-lap race finishes, the same way twice, and nobody stops in the air', () => {
   const run = () => {
-    const R = setupRace({ venue: SKY, seed: 42, team: DEFAULT_TEAM, laps: 4, car: 'falcon' }).make(); R.start();
+    const R = setupRace({ venue: SKY, seed: 42, team: DEFAULT_TEAM, laps: 4, car: 'hypercar' }).make(); R.start();
     let k = 0; while (!R.done && k++ < 20 * 900) { R.step(); if (k === 1200) R.command('you-0', { boost: 8 }); for (const c of R.cars) if (c.dnf) { const i = Math.floor(((c.dist % N) + N) % N); assert(!T.gap[i] && !T.hold[i]); } }
-    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3));
+    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3)); assert(R.order[0].swapN === 12, `changes ${R.order[0].swapN}`);
     return R.order.map((c) => c.id).join();
   };
   assert.equal(run(), run());

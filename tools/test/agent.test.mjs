@@ -21,7 +21,7 @@ t('races only missed Dailies past the cover time, within a week, from the day th
 });
 
 const n = 5, v = dailyVenue(n);
-const run = (playbook) => agentRace({ venue: v, seed: hashString('daily-' + n), team: structuredClone(DEFAULT_TEAM), dna: null, car: 'falcon', laps: raceLaps(trackFor(v), 'short'), playbook, label: 'Daily' });
+const run = (playbook) => agentRace({ venue: v, seed: hashString('daily-' + n), team: structuredClone(DEFAULT_TEAM), dna: null, car: 'hypercar', laps: raceLaps(trackFor(v), 'short'), playbook, label: 'Daily' });
 const a = run({}), b = run({});
 
 t('the same Daily and playbook give the same race', () => {

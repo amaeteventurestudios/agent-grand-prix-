@@ -10,6 +10,7 @@ import { Stands } from '../env.js';
 import { treeGeo, Boats, Clouds } from '../nature.js';
 import { sampleSky, WATER_Y } from './skytrack.js';
 import { Relay, CAR, BOAT, PLANE } from './relay.js';
+import { Racers, smooth } from './racers.js';
 
 const col = (h) => new THREE.Color(h);
 const SHORE = 50, FAR_SHORE = 950, WATER = WATER_Y, LAND = -0.6;   // the river lies between the two z values
@@ -32,6 +33,14 @@ function canvasTexture(w, h, draw, srgb = true) {
   return t;
 }
 const glowTexture = () => canvasTexture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.16, 'rgba(255,246,220,.95)'); g.addColorStop(0.22, 'rgba(255,226,170,.42)'); g.addColorStop(1, 'rgba(255,200,130,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+
+const o3 = {}, [pa, pb, pc, pd, pe, pf] = Array.from({ length: 6 }, () => new THREE.Vector3());
+// a place beside and above the line, on the level whatever the road does there: where the aircraft fly
+function level(T, s, lat, out, lift) {
+  sampleSky(T, s, 0, out); const h = Math.hypot(out.fx, out.fz) || 1;
+  out.wx = -out.fz / h; out.wy = 0; out.wz = out.fx / h; out.ux = -out.fy * out.fx / h; out.uy = h; out.uz = -out.fy * out.fz / h;
+  out.x += out.wx * lat; out.z += out.wz * lat; out.y += lift; return out;
+}
 
 export class SkyWorld extends World {
   // (World's constructor calls these, in this order)
@@ -123,10 +132,10 @@ export class SkyWorld extends World {
     this.scene.add(m);
   }
 
-  // how much wider the road is at s: the piers and the landing strip have a bay down each side to park in
+  // how much wider the road is at s: the landing pad has a bay down each side for the aircraft
   bay(s) {
     const R = this.T.relay, L = this.T.L; s = ((s % L) + L) % L; let w = 0;
-    for (const d of [R.out, R.back, R.land]) w = Math.max(w, Math.min(clamp((s - d.a + 24) / 24, 0, 1), clamp((d.b + 24 - s) / 24, 0, 1)));
+    for (const d of [R.land]) w = Math.max(w, Math.min(clamp((s - d.a + 24) / 24, 0, 1), clamp((d.b + 24 - s) / 24, 0, 1)));
     return w * w * (3 - 2 * w) * 5.4;
   }
 
@@ -175,8 +184,9 @@ export class SkyWorld extends World {
     const top = new THREE.Mesh(surf, this.trackMat); top.receiveShadow = true;
     // the walls each side (open along the pit lane), and the box girder that carries it all
     const pit = (s) => { const q = at(s), a = q > L / 2 ? q - L : q; return a > P.inS - 40 && a < P.outS + 40; };
+    const quay = (s) => [T.relay.out, T.relay.up].some((d) => at(s) > d.a - 30 && at(s) < d.b + 30);   // no wall where the boats come alongside
     const bits = [];
-    for (const sd of [1, -1]) bits.push(this.sweep([[sd * W, 0], [sd * W, 1.0], [sd * (W + 0.45), 1.0], [sd * (W + 0.45), -1.3]], (j) => (j === 1 ? white : cream), { on: (s) => solid(s) && !(sd === P.side && pit(s)) }));
+    for (const sd of [1, -1]) bits.push(this.sweep([[sd * W, 0], [sd * W, 1.0], [sd * (W + 0.45), 1.0], [sd * (W + 0.45), -1.3]], (j) => (j === 1 ? white : cream), { on: (s) => solid(s) && !quay(s) && !(sd === P.side && pit(s)) }));
     const raised = (s) => solid(s) && (T.y[at(s)] > 1.5 || T.y[at(s)] < -0.8);
     bits.push(this.sweep([[W + 0.45, -1.3], [4.4, -2.9], [-4.4, -2.9], [-W - 0.45, -1.3]], (j) => (j === 1 ? shade : cream), { on: raised }));
     // the cut ends, wherever the road stops
@@ -187,13 +197,11 @@ export class SkyWorld extends World {
       for (let i = 1; i < prof.length - 1; i++) { pt(prof[0]); pt(prof[i]); pt(prof[i + 1]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); bits.push(g);
     }
-    // a striped barrier across the end of the road the cars stop on
-    { const e = T.marks.runout[1] - 3, n = 10; for (let k = 0; k < n; k++) { sampleSky(T, e, -W + (k + 0.5) * 2 * W / n, o, 0.75); M4.makeBasis(va.set(o.fx, o.fy, o.fz), vb.set(o.ux, o.uy, o.uz), vc.set(o.wx, o.wy, o.wz)).setPosition(o.x, o.y, o.z); const q = vcolor(new THREE.BoxGeometry(1.2, 1.5, 2 * W / n), k % 2 ? white : col('#e2472f')).applyMatrix4(M4); q.deleteAttribute('uv'); bits.push(q); } }
     const flat = bits.map((b) => (b.index ? b.toNonIndexed() : b));
     const body = new THREE.Mesh(mergeGeometries(flat), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     body.castShadow = true; body.receiveShadow = true;
     // a line of light along the inside of each wall
-    const glow = [1, -1].map((sd) => this.sweep([[sd * (W - 0.03), 0.62], [sd * (W - 0.03), 0.86]], (j, s) => lc(s).clone().lerp(white, 0.45), { on: (s) => solid(s) && !(sd === P.side && pit(s)), step: 6 }));
+    const glow = [1, -1].map((sd) => this.sweep([[sd * (W - 0.03), 0.62], [sd * (W - 0.03), 0.86]], (j, s) => lc(s).clone().lerp(white, 0.45), { on: (s) => solid(s) && !quay(s) && !(sd === P.side && pit(s)), step: 6 }));
     this.scene.add(top, body, new THREE.Mesh(mergeGeometries(glow), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
     // start line and grid marks (level ground)
@@ -278,13 +286,13 @@ export class SkyWorld extends World {
   // where there is no road: buoys along the water course, and thin rings of light to fly through
   buildCourse() {
     const T = this.T, R = T.relay, g = [], rings = [], red = col('#e2472f'), white = col('#f7f5ee');
-    for (let s = R.out.b + 40, k = 0; s < R.back.a - 30; s += 46, k++) for (const sd of [1, -1]) {
+    for (let s = T.marks.pier1[1] + 40, k = 0; s < T.marks.pier2[0] - 20; s += 46, k++) for (const sd of [1, -1]) {
       sampleSky(T, s, sd * 45, o); const c = k % 2 ? white : red;
       g.push(vcolor(new THREE.ConeGeometry(1.1, 3.4, 10).translate(o.x, WATER + 1.7, o.z), c), vcolor(new THREE.CylinderGeometry(1.5, 1.3, 0.9, 12).translate(o.x, WATER + 0.2, o.z), white));
     }
     const ring = new THREE.TorusGeometry(26, 0.35, 6, 48);
-    for (let s = T.marks.runout[1] + 330; s < R.land.a - 200; s += 420) {
-      sampleSky(T, s, 0, o, T.air[Math.floor(s)]);
+    for (let s = R.up.b + 150; s < R.land.a - 160; s += 190) {
+      level(T, s, 0, o, T.air[Math.floor(s)] + 2);
       rings.push(ring.clone().applyMatrix4(M4.makeBasis(va.set(o.wx, o.wy, o.wz), vb.set(o.ux, o.uy, o.uz), vc.set(-o.fx, -o.fy, -o.fz)).setPosition(o.x, o.y, o.z)));
     }
     this.scene.add(new THREE.Mesh(mergeGeometries(g.map((q) => q.toNonIndexed())), new THREE.MeshLambertMaterial({ vertexColors: true })), new THREE.Mesh(mergeGeometries(rings), new THREE.MeshBasicMaterial({ color: '#dff6ff' })));
@@ -378,7 +386,7 @@ export class SkyWorld extends World {
   // ---- the cars, boats and aircraft --------------------------------------------------------------------------
   buildCars() {
     super.buildCars();
-    this.relay = new Relay(this.T);
+    this.relay = new Relay(this.T); this.racers = new Racers(this.carGroup);
     // the safety car is the same car in silver, drawn with the others; only its lamps are its own
     this.scene.remove(this.scCar); this.scCar = new THREE.Group();
     [0.35, -0.35].forEach((z, k) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.4), this.scLamps[k]); l.position.set(-0.5, 1.56, z * CAR_SCALE); this.scCar.add(l); });
@@ -413,7 +421,7 @@ export class SkyWorld extends World {
   // Put one machine in the world: on the road, on the water or in the air. extra: how it leans and pitches
   pin(q, m, v = 0, up = 0) {
     const T = this.T, i = Math.floor(((m.s % T.N) + T.N) % T.N), a = va, b = vb, c = vc;
-    sampleSky(T, m.s, m.lat, o2, m.lift + up);
+    if (m.kind === PLANE) level(T, m.s, m.lat, o2, m.lift + up); else sampleSky(T, m.s, m.lat, o2, m.lift + up);
     q.position.set(o2.x, o2.y, o2.z); let lean = 0, nose = 0;
     if (m.kind === BOAT) {
       // at speed only the tips of the foils are in the water; when it stops it settles on its hull
@@ -423,7 +431,8 @@ export class SkyWorld extends World {
       lean = clamp(v * v * T.kr[i] * 0.026, -0.42, 0.42) * f; nose = Math.sin(t * 1.1 + m.s * 0.03) * 0.012 + 0.02 * f;
     } else {
       a.set(o2.fx, o2.fy, o2.fz); b.set(o2.ux, o2.uy, o2.uz); c.set(o2.wx, o2.wy, o2.wz);
-      if (m.kind === PLANE) { lean = clamp(v * v * T.kr[i] * 0.008, -0.5, 0.5) + clamp(m.yaw * 1.6, -0.6, 0.6); nose = (m.climb || 0) - 0.13 * clamp(v / 45, 0, 1); }
+      // an aircraft leans into the turn by itself, and hardly at all near the ground, so no rotor comes near it
+      if (m.kind === PLANE) { const high = clamp((m.lift - 2.5) / 7, 0, 1); lean = clamp(Math.atan(v * v * T.kl[i] / 30), -0.72, 0.72) * high; nose = -0.13 * clamp(v / 45, 0, 1) * clamp(m.lift / 3, 0, 1); }
     }
     M4.makeBasis(a, b, c); q.quaternion.setFromRotationMatrix(M4).multiply(Qy.setFromAxisAngle(UP, -m.yaw));
     q.level = (q.level || new THREE.Quaternion()).copy(q.quaternion);
@@ -438,15 +447,15 @@ export class SkyWorld extends World {
     const g = ob.group;
     if (!c) { g.position.set(p.x, p.y, p.z); g.quaternion.setFromRotationMatrix(M4.makeBasis(va.set(p.fx, p.fy, p.fz), vb.set(p.ux, p.uy, p.uz), vc.set(p.wx, p.wy, p.wz))); return; }
     const lat = ob.lastLat ?? c.lat, d = ob.d ?? c.dist, me = ob.me ||= new THREE.Object3D(), moved = ob.d0 === undefined ? 0 : clamp(d - ob.d0, 0, 20); ob.d0 = d; ob.moved = moved;
-    ob.items = []; ob.pack = null;
+    ob.items = []; ob.swap = null;
     let m;
     if (c.pit || c.dnf) {
       m = { kind: c.dnf ? this.relay.kind(c.i, d) : CAR, s: d, lat, lift: 0, yaw, go: 0 };
       if (m.kind === PLANE) m.lift = this.T.air[Math.floor(((d % this.T.N) + this.T.N) % this.T.N)];
     } else {
-      const P = this.relay.pose(c.i, d, lat); m = P.main; m.yaw += m.s === d && Math.abs(m.lat - lat) < 0.01 ? yaw : 0;
-      for (const [k, q] of P.others.entries()) { const it = this.pin(this.spare(), q, c.v); ob.items.push({ kind: q.kind, group: it, key: ':' + q.kind + k, moved: moved * Math.min(1, q.go), go: clamp(q.go * c.v / 22, 0, 1), m: q }); }
-      if (P.pack >= 0) ob.pack = { t: P.pack, air: P.at === 'grab' || P.at === 'land', from: P.from, to: P.to };
+      const P = this.relay.pose(c.i, d, lat, c.swapT > 0 ? { k: c.swapK, u: Math.max(0, c.swapLen - c.swapT - this.lag), sec: c.swapLen } : null); m = P.main; m.yaw += m.s === d && Math.abs(m.lat - lat) < 0.01 ? yaw : 0;
+      for (const [k, q] of P.others.entries()) { const it = this.pin(this.spare(), q, 0); ob.items.push({ kind: q.kind, group: it, key: ':' + q.kind + k, moved: 0, go: 0, m: q }); }
+      ob.swap = P.swap;
     }
     this.pin(me, m, c.v, c.stopT > 0 ? 0.12 : 0);
     // a landing squats on its springs
@@ -456,17 +465,48 @@ export class SkyWorld extends World {
     // the camera follows a point that glides from the old machine to the new one
     const was = ob.kind; ob.kind = m.kind; ob.eye = EYES[m.kind]; ob.rl.scale.setScalar(m.kind === CAR ? 1 : 0.001); ob.off ||= new THREE.Vector3();
     if (was !== undefined && was !== m.kind && dt < 1) { ob.off.copy(g.position).sub(me.position); if (ob.off.length() > 45) ob.off.set(0, 0, 0); }
-    ob.off.multiplyScalar(Math.exp(-dt * 2.6));
+    ob.off.multiplyScalar(Math.exp(-dt * 2.6)); if (ob.swap) ob.off.set(0, 0, 0);
     g.position.copy(me.position).add(ob.off); g.quaternion.copy(me.level);
+  }
+  // where somebody stands beside a machine at a change: on the deck, on the side facing the other one
+  beside(q, sd, inward, v) {
+    const w = [2.1, 3.4, 2.2][q.kind], l = Math.abs(q.lat) + (inward ? -w : w);
+    sampleSky(this.T, q.s + EYES[q.kind][0] * 0.6, sd * (q.kind === BOAT ? Math.min(l, 9.9) : l), o3, 0.02); return v.set(o3.x, o3.y, o3.z);
+  }
+  // the racer who waits for the arriving machine, and the one who stays behind after handing over
+  waiter(it, L, c) {
+    const next = it.m.open === 1, h = this.relay.H.find((q) => (next ? q.to : q.from) === it.kind), outward = h.wait > h.berth;
+    const p = this.beside(it.m, c.i % 2 ? 1 : -1, next ? outward : !outward, pa), back = Math.atan2(o3.tz, -o3.tx);
+    this.racers.add(p, next ? back : back + Math.PI, L);      // looking down the road for the one coming in, or after the one who left
+  }
+  // one change, drawn: out of the first machine, across the deck, the pack handed on, and into the next
+  swapOver(ob, L) {
+    const w = ob.swap, h = this.relay.H[w.k], outward = h.wait > h.berth, sd = w.sd;
+    const from = ob.items.find((q) => q.m === w.from), to = ob.items.find((q) => q.m === w.to), seat = (q, v) => v.set(EYES[q.kind][0], EYES[q.kind][1] - 1.15, 0).applyQuaternion(q.group.quaternion).add(q.group.position);
+    const a = this.beside(w.from, sd, !outward, pa), b = this.beside(w.to, sd, outward, pb);
+    // they meet an arm's length short of the one who waits
+    const meet = pc.copy(a).sub(b), run = meet.length(); meet.setLength(Math.min(1.5, run * 0.5)).add(b);
+    const across = Math.atan2(-(b.z - a.z), b.x - a.x), leap = (p, q, e, v) => { v.lerpVectors(p, q, smooth(e)); v.y += Math.sin(Math.PI * e) * 0.9; return v; };
+    seat(from, pe);
+    if (w.out > 0) {
+      if (w.out < 1) this.racers.add(leap(seat(from, pd), a, w.out, pe), across, L, { sit: 1 - smooth(w.out * 1.6) });
+      else this.racers.add(pe.lerpVectors(a, meet, w.run), across, L, w.run < 1 ? { run: run * w.run + 0.3, reach: smooth((w.run - 0.75) / 0.25) } : { reach: 1 - smooth(w.into * 3) });
+    }
+    pf.copy(b);
+    if (!w.inB) this.racers.add(w.into > 0 ? leap(b, seat(to, pd), w.into, pf) : pf, w.into > 0 ? across : across + Math.PI, L, { reach: w.into > 0 ? 0 : smooth((w.run - 0.6) / 0.4), sit: smooth((w.into - 0.5) * 2) });
+    // the pack goes across with the first racer, then with the second
+    const k = smooth((w.run - 0.9) * 10) * 0.5 + smooth(w.into * 4) * 0.5, second = w.inB ? seat(to, pa) : pf;
+    va.lerpVectors(pe, second, k); va.y += 1.6; if (w.out === 1) va.addScaledVector(pc.copy(b).sub(a).normalize(), 0.62 * (1 - 2 * k));
+    M4.compose(va, Q.setFromAxisAngle(UP, across), vb.setScalar(0.45));
   }
   above(v, g, h) { v.set(0, 1, 0).applyQuaternion(g.quaternion); if (v.y < 0) h = 1.6; v.multiplyScalar(h).add(g.position); }
   under(m, g) { m.position.set(0, 0.07, 0).applyQuaternion(g.quaternion).add(g.position); m.quaternion.copy(g.quaternion); }
 
   update(race, alpha, dt, camera, sel, mine, tags, opts = {}) {
-    this.poolN = 0;
+    this.poolN = 0; this.lag = (1 - alpha) * 0.05;      // the drawing runs a little behind the race's last step
     super.update(race, alpha, dt, camera, sel, mine, tags, opts);
     const F = this.fx, S = CAR_SCALE, lists = this.lists ||= [[], [], []]; let w = 0, n = 0;
-    for (const l of lists) l.length = 0;
+    for (const l of lists) l.length = 0; this.racers.begin();
     const look = (t) => ({ c1: t.c1, c2: t.c2, glow: t.glow, finish: t.finish || 'satin' });
     for (const ob of this.carObjs.values()) {
       const c = ob.car, g = ob.group; if (!g.visible || !ob.items) continue;
@@ -474,28 +514,23 @@ export class SkyWorld extends World {
       // on the podium lap the ceremony drives the car itself
       if (this.carPose?.get(c.id)) { lists[CAR].push({ id: c.id, group: g, ...L, empty, selected: c.id === sel }); continue; }
       for (const it of ob.items) {
-        lists[it.kind].push({ id: c.id + it.key + it.kind, group: it.group, ...L, moved: it.moved, steer: it.steer ?? 0, empty, selected: c.id === sel });
+        lists[it.kind].push({ id: c.id + it.key + it.kind, group: it.group, ...L, moved: it.moved, steer: it.steer ?? 0, empty: empty || !!it.m?.empty, open: it.m?.open || 0, still: it.kind === PLANE && !!it.m?.empty, selected: c.id === sel });
         if (it.kind === BOAT && it.go > 0.05) { va.copy(it.group.position); va.y = WATER + 0.12; F.wake.setMatrixAt(w++, M4.compose(va, it.group.level, vb.set(0.4 + it.go * 0.8, 1, 0.5 + it.go * 0.5))); }
       }
-      if (ob.pack) {
-        // it leaves the back of one machine and drops into the back of the other
-        const from = ob.items.find((q) => q.m === ob.pack.from), to = ob.items.find((q) => q.m === ob.pack.to);
-        const seatOf = (q, v) => v.set(-1.1 * S, (q.kind === PLANE ? 0.3 : 1.05) * S, 0).applyQuaternion(q.group.quaternion).add(q.group.position);
-        seatOf(from, va); seatOf(to, vb); const t = ob.pack.t, e = t * t * (3 - 2 * t);
-        va.lerp(vb, e); va.y += (ob.pack.air ? 0 : 4.5) * 4 * t * (1 - t);
-        M4.compose(va, Q.copy(to.group.quaternion), ONE); F.pack.setMatrixAt(n, M4); F.halo.setMatrixAt(n++, M4);
-      }
+      for (const it of ob.items) if (it.m.open !== undefined && !ob.swap) this.waiter(it, L, c);
+      if (ob.swap) { this.swapOver(ob, L); if (ob.swap.out > 0 && !ob.swap.inB) F.pack.setMatrixAt(n++, M4); }
     }
+    this.racers.end();
     if (this.machines) {
       for (const s of this.paddock?.spares || []) lists[CAR].push({ id: 'spare-' + s.team.id, group: s.mesh, ...look(s.team) });
       if (this.scCar.visible) lists[CAR].push({ id: 'sc', group: this.scCar, c1: '#dfe4ea', c2: '#ff8a1f', finish: 'gloss' });
       this.machines.forEach((f, k) => f.update(lists[k], camera, dt * (opts.speed || 1)));
     }
-    F.wake.count = w; F.pack.count = F.halo.count = n;
+    F.wake.count = w; F.pack.count = n; F.halo.count = 0;
     for (const im of Object.values(F)) im.instanceMatrix.needsUpdate = true;
     // the rings round your cars lie on the road; in the air there is none
     const flying = (id) => { const q = this.carObjs.get(id); return q && (q.kind === PLANE || this.T.gap[Math.floor(((q.d % this.T.N) + this.T.N) % this.T.N) || 0]); };
-    if (flying(sel)) this.ring.visible = this.halo.visible = false;
+    if (flying(sel) || this.carObjs.get(sel)?.swap) this.ring.visible = this.halo.visible = false;
     mine.filter((id) => id !== sel).forEach((id, k) => { const q = this.mineRings[k]; if (q && flying(id)) q.r.visible = q.h.visible = false; });
     const nm = this.waterMat.normalMap; nm.offset.x += dt * 0.006; nm.offset.y += dt * 0.004;
   }

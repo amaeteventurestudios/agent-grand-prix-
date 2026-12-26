@@ -12,7 +12,7 @@ export const SKY = {
   // the look of the place, read by the same code that builds the other venues
   biome: 'city', time: 'dusk', water: 'river', trees: 'none', treeDensity: 0, city01: 1, hills: 'none', kit: true,
   temp: 25, rain: 0, storm: 0, wear: 1, street: false, vmax: 1.3, sky: true,
-  note: 'A practice build. The road climbs to 600 feet, rolls upside down and jumps a gap.',
+  note: 'A practice build. Car, boat, eVTOL and car again, with a stop at each change.',
   biomeColors: { ground: '#a3a79a', verge: '#8fa070', soil: '#8b7b6a' },
 };
 // layout number of this track (1 and 2 are the generated flat circuits)

@@ -32,7 +32,7 @@ t('what you say reaches the right part of the brain', () => {
 });
 
 const v = VENUES.find((x) => x.id === 'lagos') || VENUES[0];
-const race = (seed) => { const R = setupRace({ venue: v, seed, team: JSON.parse(JSON.stringify(DEFAULT_TEAM)), startCompounds: { 'you-0': 'S', 'you-1': 'H' }, auto: false, car: 'peregrine', laps: raceLaps(trackFor(v), 'medium') }).make(); R.start(); return R; };
+const race = (seed) => { const R = setupRace({ venue: v, seed, team: JSON.parse(JSON.stringify(DEFAULT_TEAM)), startCompounds: { 'you-0': 'S', 'you-1': 'H' }, auto: false, car: 'hypercar', laps: raceLaps(trackFor(v), 'medium') }).make(); R.start(); return R; };
 const KINDS = ['tyres', 'battery', 'gaps', 'position', 'mate', 'weather', 'feel', 'why', 'pass', 'opinion', 'orders', 'praise', 'encourage', 'scold'];
 // every number a driver says must be one the engine gave it
 const allowed = (f) => {

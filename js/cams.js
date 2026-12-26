@@ -276,8 +276,10 @@ export class Cams {
       pos = v1.copy(p).addScaledVector(f, -back).addScaledVector(up, low ? 3.4 : 5.2);
       look = p.clone().addScaledVector(f, low ? 12 : 9).addScaledVector(up, low ? 1.2 : 1.4);
     } else if (this.mode === 'fpv') {
-      pos = v1.copy(p).addScaledVector(f, 0.98).addScaledVector(up, 1.02);
-      look = p.clone().addScaledVector(f, 30).addScaledVector(up, 0.7);
+      // the modelled car has a closed, tinted canopy: its camera sits just above the glass
+      const low = !!this.world.fleets?.size;
+      pos = v1.copy(p).addScaledVector(f, low ? 1.35 : 0.98).addScaledVector(up, low ? 1.42 : 1.02);
+      look = p.clone().addScaledVector(f, 30).addScaledVector(up, low ? 0.8 : 0.7);
       fov = c.aspect < 0.8 ? 82 : 68;
       c.position.copy(pos); this.look.copy(look); c.lookAt(look);
       if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); }

@@ -20,9 +20,9 @@ const venue = dailyVenue(4), seed = 12345, laps = raceLaps(trackFor(venue), 'sho
 const team = (name, c1, a, b) => ({ name, short: name.slice(0, 3).toUpperCase(), c1, c2: '#ffffff', drivers: [{ name: a, code: a.slice(0, 3).toUpperCase() }, { name: b, code: b.slice(0, 3).toUpperCase() }] });
 const bold = makeProfile('car1', PRESETS.find((p) => p.id !== 'balanced').params);
 const seats = new Array(10).fill(null);
-seats[0] = { team: team('Harmattan Five', '#c2410c', 'Ada', 'Bayo'), car: 'falcon', auto: false, dna: { car1: bold } };
-seats[4] = { team: team('Lagoon Street', '#0e7490', 'Chi', 'Dayo'), car: 'falcon', auto: true };
-seats[9] = { team: team('Night Shift', '#4c1d95', 'Efe', 'Femi'), car: 'falcon', auto: false };
+seats[0] = { team: team('Harmattan Five', '#c2410c', 'Ada', 'Bayo'), car: 'hypercar', auto: false, dna: { car1: bold } };
+seats[4] = { team: team('Lagoon Street', '#0e7490', 'Chi', 'Dayo'), car: 'hypercar', auto: true };
+seats[9] = { team: team('Night Shift', '#4c1d95', 'Efe', 'Femi'), car: 'hypercar', auto: false };
 // the room's calls: [step, seat, car, cmd]
 const calls = [[100, 0, 0, { pace: 'push' }], [140, 9, 1, { battle: 'attack' }], [300, 0, 1, { ers: 'deploy' }], [420, 9, 0, { box: 'H' }], [600, 0, 0, { pace: 'save' }]];
 
@@ -71,7 +71,7 @@ t('an empty tenth seat is the Paddock Club, raced by the engine', () => {
 });
 
 t('a normal race is untouched', () => {
-  const a = setupRace({ venue, seed, laps, team: DEFAULT_TEAM, car: 'falcon' }).grid.map((e) => e.id);
+  const a = setupRace({ venue, seed, laps, team: DEFAULT_TEAM, car: 'hypercar' }).grid.map((e) => e.id);
   assert.ok(a.includes('you-0') && !a.some((id) => id.startsWith('seat')));
 });
 
@@ -84,8 +84,8 @@ const call = (route, id, body) => fetch(`http://127.0.0.1:${port}/api/live${rout
 await ta('people are seated in the room that is filling, once each', async () => {
   const h = (await call('/health')).body;
   assert.equal(h.live, true); assert.equal(h.seats, 10); assert.ok(h.next > Date.now());
-  const a = await call('/join', 'u1', { team: team('A Team', '#111111', 'Ann', 'Ben'), car: 'falcon' });
-  const b = await call('/join', 'u2', { team: team('B Team', '#222222', 'Cal', 'Dan'), car: 'falcon' });
+  const a = await call('/join', 'u1', { team: team('A Team', '#111111', 'Ann', 'Ben'), car: 'hypercar' });
+  const b = await call('/join', 'u2', { team: team('B Team', '#222222', 'Cal', 'Dan'), car: 'hypercar' });
   assert.equal(a.body.you, 0); assert.equal(b.body.you, 1);
   assert.equal(a.body.id, b.body.id, 'the same race');
   assert.equal((await call('/join', 'u1', { team: team('A Team', '#111111', 'Ann', 'Ben') })).body.you, 0, 'joining again keeps your seat');

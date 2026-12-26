@@ -1,4 +1,4 @@
-// Modelled cars, built in Blender (see art/cars) and exported as compressed GLB files with three
+// Modelled cars, built in Blender (see art/vehicles) and exported as compressed GLB files with three
 // levels of detail. Every vertex carries a livery mask in its colour (R primary, G secondary,
 // B light strip, A finish), so one file serves every team: the shader tints it per car.
 // All cars at one level of detail are drawn together (instancing), a handful of draw calls in all.
@@ -6,10 +6,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-import { CARS } from './carspec.js';
+import { MACHINES } from './carspec.js';
 import { FINISHES } from './data.js';
 
-export const MODELS = CARS;
+export const MODELS = MACHINES;
 
 // a compressed GLB from assets/ (path without the extension); some hosts won't serve .glb files,
 // so the same file can come as a base64 module beside it
@@ -42,15 +42,19 @@ function parse(root, id) {
     L.traverse((o) => {
       if (o.isMesh) {
         const local = inv.clone().multiply(o.matrixWorld);
-        const wheel = /wheel_(FL|FR|RL|RR)/.exec(o.name)?.[1] || null;
-        const glass = /glass/.test(o.name) || /glass/.test(o.material?.name || '');
-        const prop = /^prop_/.test(o.name) ? (/lower/.test(o.name) ? -1 : 1) * (/right/.test(o.name) ? -1 : 1) : 0;      // which way it turns
+        // the compressor moves each mesh into an unnamed node inside the one that carries its name
+        let name = o.name; for (let q = o.parent; q && q !== L; q = q.parent) name = `${q.name}/${name}`;
+        const wheel = /wheel_(FL|FR|RL|RR)/.exec(name)?.[1] || null;
+        const glass = /glass/.test(name) || /glass/.test(o.material?.name || '');
+        const prop = /prop_/.test(name) ? (/lower/.test(name) ? -1 : 1) * (/right/.test(name) ? -1 : 1) : 0;      // which way it turns
         const part = { geo: o.geometry, local, wheel, glass, prop };
         if (!wheel && !glass) markHelmet(o.geometry, local);
+        if (glass) { const b = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(local); part.front = new THREE.Vector3(b.max.x, b.min.y, 0); }
         if (wheel || prop) {
           o.geometry.computeBoundingBox();
           const hub = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(local);
           part.hub = hub;
+          if (prop) { const s = o.geometry.boundingBox.clone().applyMatrix4(local).getSize(new THREE.Vector3()); part.reach = Math.max(s.x, s.z) / 2; }
           part.pre = new THREE.Matrix4().makeTranslation(-hub.x, -hub.y, -hub.z).multiply(local);
         }
         parts.push(part);
@@ -149,6 +153,21 @@ export function skyEnv(renderer, world) {
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), R = new THREE.Matrix4(), Y = new THREE.Matrix4(), Sc = new THREE.Matrix4();
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), V = new THREE.Vector3(1, 1, 1), C = new THREE.Color();
 
+// a rotor's blur: two soft bright sweeps behind the blades, a pale disc and a brighter rim
+function blurMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vP;
+      void main() {
+        float r = length(vP), a = atan(vP.y, vP.x) / 3.14159265;          // two blades: the pattern repeats every half turn
+        float sweep = pow(1.0 - fract(a), 2.0), rim = smoothstep(0.86, 0.95, r) * (1.0 - smoothstep(0.975, 1.0, r));
+        float k = smoothstep(0.08, 0.3, r) * (1.0 - smoothstep(0.97, 1.0, r));
+        gl_FragColor = vec4(mix(vec3(0.75, 0.8, 0.86), vec3(1.0), sweep), k * (0.16 + 0.5 * sweep) + rim * (0.4 + 0.5 * sweep));
+      }`,
+  });
+}
+
 // the race cars (and the paddock's spare cars) drawn from one model
 export class Fleet {
   constructor(world, model, scale, cap = 48) {
@@ -181,8 +200,15 @@ export class Fleet {
     this.shadow = { im: new THREE.InstancedMesh(sp.geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), this.cap), local: sp.local };
     this.shadow.im.castShadow = true; this.shadow.im.frustumCulled = false; this.shadow.im.count = 0;
     this.group.add(this.shadow.im);
+    // rotors: a spinning blur over the blades, so they read as turning from any distance and at any frame rate
+    this.nProps = model.lods[0].filter((p) => p.prop).length;
+    if (this.nProps) {
+      this.blur = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), blurMaterial(), this.cap * this.nProps);
+      this.blur.frustumCulled = false; this.blur.count = 0; this.blur.renderOrder = 3; this.blur.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(this.blur);
+    }
     this.state = new Map(); // per car: wheel spin, steer, last position
-    this.glowDefault = CARS.find((c) => c.id === model.id)?.glow || '#d8f0ff';
+    this.glowDefault = MACHINES.find((c) => c.id === model.id)?.glow || '#d8f0ff';
   }
 
   setGlow(k) { glow.value = k; }
@@ -192,7 +218,7 @@ export class Fleet {
   // cars: [{ id, group, c1, c2, glow, selected }]; the camera picks each car's level of detail
   update(cars, camera, dt) {
     for (const L of this.layers) for (const { im } of L) im.count = 0;
-    const sh = this.shadow; sh.im.count = 0;
+    const sh = this.shadow; sh.im.count = 0; if (this.blur) this.blur.count = 0;
     const tanF = Math.tan(camera.fov * Math.PI / 360), lite = this.world.lite;
     for (const c of cars) {
       if (!c.group.visible) continue;
@@ -202,7 +228,7 @@ export class Fleet {
         const mv = c.moved ?? Math.hypot(c.group.position.x - st.x, c.group.position.z - st.z);
         st.spin = (st.spin + mv / (0.34 * this.scale)) % (Math.PI * 2);
         let dy = c.group.rotation.y - st.ry; if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2;
-        st.turn = ((st.turn || 0) + dt * 27) % (Math.PI * 2);
+        st.turn = ((st.turn || 0) + (c.still ? 0 : dt * 27)) % (Math.PI * 2);
         st.steer += (THREE.MathUtils.clamp(dy / Math.max(dt, 1e-3) * 0.35, -0.4, 0.4) - st.steer) * Math.min(1, dt * 8);
         if (c.steer !== undefined) st.steer = c.steer;
       }
@@ -223,6 +249,10 @@ export class Fleet {
         } else if (p.prop) {
           M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R.makeRotationY(p.prop * (st.turn || 0))).multiply(p.pre);
           im.setMatrixAt(i, M.premultiply(W));
+          if (!c.still) this.blur.setMatrixAt(this.blur.count++, M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R.makeRotationY(p.prop * (st.turn || 0))).multiply(Sc.makeScale(p.reach, 1, p.reach)).premultiply(W));
+        } else if (p.glass && c.open > 0) {
+          // the canopy tips up and forward on its front edge
+          M.makeTranslation(p.front.x, p.front.y, p.front.z).multiply(R.makeRotationZ(-1.05 * c.open)).multiply(Y.makeTranslation(-p.front.x, -p.front.y, -p.front.z)).multiply(p.local); im.setMatrixAt(i, M.premultiply(W));
         } else im.setMatrixAt(i, M.copy(W).multiply(p.local));
         C.set(c.c1); im.geometry.attributes.iC1.setXYZ(i, C.r, C.g, C.b);
         C.set(c.c2); im.geometry.attributes.iC2.setXYZ(i, C.r, C.g, C.b);
@@ -231,7 +261,7 @@ export class Fleet {
         im.geometry.attributes.iE.setX(i, c.empty ? 1 : 0);
       }
     }
-    sh.im.instanceMatrix.needsUpdate = true;
+    sh.im.instanceMatrix.needsUpdate = true; if (this.blur) this.blur.instanceMatrix.needsUpdate = true;
     for (const L of this.layers) for (const { im } of L) {
       if (!im.count) continue;
       im.instanceMatrix.needsUpdate = true;
@@ -242,6 +272,6 @@ export class Fleet {
   dispose() {
     this.world.scene.remove(this.group);
     for (const L of this.layers) for (const { im } of L) im.geometry.dispose();
-    this.shadow.im.dispose();
+    this.shadow.im.dispose(); if (this.blur) { this.blur.geometry.dispose(); this.blur.material.dispose(); this.blur.dispose(); }
   }
 }

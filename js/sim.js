@@ -9,6 +9,8 @@
 import { rng, clamp } from './rng.js';
 import { COMPOUNDS, POINTS } from './data.js';
 import { driverPlan } from './track.js';
+import { CHANGES } from './sky/relay.js';
+import { slotOf } from './sky/skytrack.js';
 import { carMods } from './carspec.js';
 
 export const DT = 0.05;
@@ -331,7 +333,8 @@ export class Race {
     }
 
     // racing: slipstream, following, overtaking, lapped cars
-    const onTrack = active.filter((c) => !c.pit && !c.finished && this.t >= c.react);
+    const docked = (c) => T.dock && T.dock[Math.floor(((c.dist % L) + L) % L)];   // stopping to change machine: everyone has their own lane
+    const onTrack = active.filter((c) => !c.pit && !c.finished && this.t >= c.react && !docked(c));
     for (const car of onTrack) {
       const s = ((car.dist % L) + L) % L, i = Math.floor(s);
       let ahead = null, dS = 1e9;
@@ -484,6 +487,10 @@ export class Race {
         if (car.stopT <= 0 && (car.pit.wait = (car.pit.wait || 0) + dt) < 6 && !this.pitClear(car)) car.stopT = dt * 0.999;
         else if (car.stopT <= 0) this.finishStop(car);
         continue;
+      }
+      if (T.relay && !car.pit && !car.finished) {
+        vt = this.changeOver(car, vt, dt);
+        if (car.swapT > 0) { car.v = 0; continue; }
       }
       if (vt > car.v) car.v = Math.min(vt, car.v + (13 * (1 - car.v / (T.vRef || 92)) + 1.5) * dt * (car.pace === 'push' ? 1.03 : 1) * (car.pass && !car.pass.abort ? 1.3 : 1) * (car.boostT > 0 ? 1.8 : 1));
       else car.v = Math.max(vt, car.v - 46 * dt);
@@ -835,12 +842,23 @@ export class Race {
     }
   }
 
+  // the raised track's relay: brake to your slot, stand still while the driver changes machine, and go. swapN
+  // counts the changes a driver has made; swapT is the time left in this one (js/sky/relay.js draws it)
+  changeOver(car, vt, dt) {
+    if (car.swapT > 0) { car.swapT -= dt; return 0; }
+    const T = this.track, n = car.swapN || 0, k = n % CHANGES.length, c = CHANGES[k];
+    const left = Math.floor(n / CHANGES.length) * T.L + slotOf(T.relay[c.id], car.i) - car.dist;
+    if (left > 0.05) return left < 400 ? Math.min(vt, Math.sqrt(2 * 13 * left) + 0.5) : vt;
+    car.swapN = n + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + (this.r() - 0.5) * 0.7;
+    return 0;
+  }
+
   // the jump on the raised track: a car with charge left steers itself down onto the landing slope; one
   // without comes down short, hard, and loses time
   jump(car, was, now) {
     if (now && !was) { car.short = car.ers < JUMP_NEEDS; if (!car.short) car.ers -= 0.03; car.tele.jumps = (car.tele.jumps || 0) + 1; }
     else if (was && !now) {
-      if (car.short) { car.mistakeT = 1.3; car.mistakeV = car.v * 0.62; this.emit('mistake', `${car.code} fumbles the midair handover. Not enough battery!`, car); }
+      if (car.short) { car.mistakeT = 1.3; car.mistakeV = car.v * 0.62; this.emit('mistake', `${car.code} lands short after the jump. Not enough battery!`, car); }
       car.landT = this.t; car.short = false;
     }
   }
@@ -994,7 +1012,7 @@ export class Race {
   separate() {
     const L = this.track.L, room = this.track.half - 1.4;
     // cars in the pit lane count too (a stopped car sits in its box, out of the way)
-    const cars = this.cars.filter((c) => !c.dnf && !c.finished && c.dist > 0 && !(c.stopT > 0));
+    const cars = this.cars.filter((c) => !c.dnf && !c.finished && c.dist > 0 && !(c.stopT > 0) && !(this.track.dock && this.track.dock[Math.floor(c.dist % L)]));
     for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
       const A = cars[a], B = cars[b];
       let d = (A.dist - B.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;

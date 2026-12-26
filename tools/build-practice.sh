@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=$1; mkdir -p "$D/assets/voice"
-cp -r js css vendor "$D/"; cp -r assets/people assets/buildings assets/music "$D/assets/"
-# the relay's car, boat and aircraft (kept out of the public repository; without them the simple cars show)
+cp -r js css vendor "$D/"; cp -r assets/people assets/buildings assets/music assets/cars "$D/assets/"
+# the relay's car, boat and aircraft (without them the simple cars show)
 for v in hypercar skiff swift; do if [ -f "assets/vehicles/$v/$v.glb" ]; then mkdir -p "$D/assets/vehicles/$v"; cp "assets/vehicles/$v/$v.glb" "$D/assets/vehicles/$v/"; fi; done
 for f in assets/voice/*.js; do case $f in *-academy.js) ;; *) cp "$f" "$D/assets/voice/" ;; esac; done
 node -e '
