@@ -19,7 +19,8 @@ const HOOP = 14, HOOP_UP = 4;                                    // the rings ro
 const LEVELS = ['#ffb81c', '#e6377a', '#ff7a2f', '#12b3a6', '#7a4be0', '#2f7bf2', '#f2542d', '#1fae6b', '#ffb81c'];
 const CREAM = '#efe6d6', ROAD = '#43474f', CONCRETE = '#d3d0c8', STEEL = '#c3c9cf';
 // the three machines of the relay, in the order of js/sky/relay.js, and where a driver's camera sits on each
-const MACHINES = ['hypercar', 'skiff', 'swift'], EYES = [[1.35, 1.42], [3.2, 1.9], [2.9, 1.75]];
+const MACHINES = ['hypercar', 'skiff', 'swift'], EYES = [[1.35, 1.42], [1.9, 1.75], [2.9, 1.75]];
+const BOAT_SCALE = 1.15;
 const o = {}, o2 = {};
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Qy = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 
@@ -278,7 +279,7 @@ export class SkyWorld extends World {
   buildCourse() {
     const T = this.T, R = T.relay, g = [], rings = [], red = col('#e2472f'), white = col('#f7f5ee');
     for (let s = R.out.b + 40, k = 0; s < R.back.a - 30; s += 46, k++) for (const sd of [1, -1]) {
-      sampleSky(T, s, sd * 36, o); const c = k % 2 ? white : red;
+      sampleSky(T, s, sd * 45, o); const c = k % 2 ? white : red;
       g.push(vcolor(new THREE.ConeGeometry(1.1, 3.4, 10).translate(o.x, WATER + 1.7, o.z), c), vcolor(new THREE.CylinderGeometry(1.5, 1.3, 0.9, 12).translate(o.x, WATER + 0.2, o.z), white));
     }
     const ring = new THREE.TorusGeometry(26, 0.35, 6, 48);
@@ -401,7 +402,7 @@ export class SkyWorld extends World {
     if (this.machines) { simple(false); return; }
     this.machinesReady ||= Promise.all(MACHINES.map(loadCar)).then((models) => {
       if (this.disposed) return;
-      this.machines = models.map((m) => new Fleet(this, m, CAR_SCALE, 80)); this.machines[0].setGlow(1.1); simple(false);
+      this.machines = models.map((m, k) => new Fleet(this, m, k === BOAT ? BOAT_SCALE : CAR_SCALE, 80)); this.machines[0].setGlow(1.1); simple(false);
     }).catch((e) => console.warn('the relay models failed to load, keeping the simple cars', e));
   }
   setCars(cars) {
@@ -415,9 +416,9 @@ export class SkyWorld extends World {
     sampleSky(T, m.s, m.lat, o2, m.lift + up);
     q.position.set(o2.x, o2.y, o2.z); let lean = 0, nose = 0;
     if (m.kind === BOAT) {
-      // up on its foils at speed, down on its hull when it stops
+      // at speed only the tips of the foils are in the water; when it stops it settles on its hull
       const go = clamp((m.go ?? 1) * v / 22, 0, 1), f = go * go * (3 - 2 * go), t = performance.now() / 1000;
-      q.position.y = WATER - 0.75 * CAR_SCALE * (1 - f) + Math.sin(t * 1.7 + m.s * 0.05) * 0.09;
+      q.position.y = WATER + (0.42 - 0.95 * (1 - f)) * BOAT_SCALE + Math.sin(t * 1.7 + m.s * 0.05) * 0.09;
       a.set(o2.tx, 0, o2.tz); b.set(0, 1, 0); c.set(-o2.tz, 0, o2.tx);
       lean = clamp(v * v * T.kr[i] * 0.026, -0.42, 0.42) * f; nose = Math.sin(t * 1.1 + m.s * 0.03) * 0.012 + 0.02 * f;
     } else {
