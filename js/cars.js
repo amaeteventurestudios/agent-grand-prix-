@@ -119,16 +119,18 @@ export function liveryMaterial(env) {
         vec3 base = mix(vec3(0.010, 0.011, 0.013), vec3(0.11, 0.115, 0.125), isMetal);
         base = mix(base, vC1, mk.r);
         base = mix(base, vC2, mk.g);
-        base = mix(base, mix(vC3, vec3(1.0), 0.35), mk.b);
+        float tail = step(0.6, mk.a) * step(mk.a, 0.7);   // a light strip marked as a tail lamp is always red
+        vec3 lit = mix(vC3, vec3(1.0, 0.03, 0.02), tail);
+        base = mix(base, mix(lit, vec3(1.0), 0.35 * (1.0 - tail)), mk.b);
         diffuseColor.rgb = base;`)
       .replace('#include <roughnessmap_fragment>', `
         // painted panels take the team's finish (gloss, satin, matte, metallic); carbon, metal and rubber keep theirs
         float painted = step(0.95, mk.a) * clamp(mk.r + mk.g, 0.0, 1.0);
         float roughnessFactor = mix(mix(clamp(0.86 - 0.66 * mk.a, 0.2, 0.9), 0.32, isMetal), vF.x, painted);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(isMetal * 0.85, vF.y, painted);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mk.b * vC3 * uGlow;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mk.b * lit * uGlow;');
   };
-  m.customProgramCacheKey = () => 'agp-livery-4';
+  m.customProgramCacheKey = () => 'agp-livery-5';
   return m;
 }
 
@@ -148,7 +150,7 @@ const P = new THREE.Vector3(), Q = new THREE.Quaternion(), V = new THREE.Vector3
 
 // the race cars (and the paddock's spare cars) drawn from one model
 export class Fleet {
-  constructor(world, model, scale) {
+  constructor(world, model, scale, cap = 48) {
     this.world = world; this.model = model; this.scale = scale;
     // every fleet in a world shares one environment map and one pair of materials
     const sh = world.carShared ||= (() => {
@@ -159,7 +161,7 @@ export class Fleet {
     })();
     this.env = sh.env; this.mat = sh.mat; this.glassMat = sh.glassMat;
     this.group = new THREE.Group(); world.scene.add(this.group);
-    this.cap = 48;
+    this.cap = cap;
     this.layers = model.lods.map((parts, lod) => parts.map((p) => {
       const geo = p.geo.clone();
       geo.setAttribute('iC1', new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3));
@@ -196,10 +198,11 @@ export class Fleet {
       let st = this.state.get(c.id);
       if (!st) { st = { spin: 0, steer: 0, x: c.group.position.x, z: c.group.position.z, ry: c.group.rotation.y }; this.state.set(c.id, st); }
       if (dt > 0) {
-        const mv = Math.hypot(c.group.position.x - st.x, c.group.position.z - st.z);
+        const mv = c.moved ?? Math.hypot(c.group.position.x - st.x, c.group.position.z - st.z);
         st.spin = (st.spin + mv / (0.34 * this.scale)) % (Math.PI * 2);
         let dy = c.group.rotation.y - st.ry; if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2;
         st.steer += (THREE.MathUtils.clamp(dy / Math.max(dt, 1e-3) * 0.35, -0.4, 0.4) - st.steer) * Math.min(1, dt * 8);
+        if (c.steer !== undefined) st.steer = c.steer;
       }
       st.x = c.group.position.x; st.z = c.group.position.z; st.ry = c.group.rotation.y;
       // how big the car is on screen picks the detail: close-ups get the full model

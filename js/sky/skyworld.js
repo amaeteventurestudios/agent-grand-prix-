@@ -5,19 +5,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp, hashString } from '../rng.js';
 import { World, CAR_SCALE, vcolor, ribbon } from '../world.js';
-import { skyEnv } from '../cars.js';
+import { Fleet, loadCar } from '../cars.js';
 import { Stands } from '../env.js';
 import { treeGeo, Boats, Clouds } from '../nature.js';
-import { sampleSky } from './skytrack.js';
-import { skyCarGeometry, skirtGeometry, SPINE } from './skycar.js';
-import { KICKS, kickOf } from '../sim.js';
+import { sampleSky, WATER_Y } from './skytrack.js';
+import { Relay, CAR, BOAT, PLANE } from './relay.js';
 
 const col = (h) => new THREE.Color(h);
-const SHORE = 50, FAR_SHORE = 950, WATER = -8.5, LAND = -0.6;   // the river lies between the two z values
+const SHORE = 50, FAR_SHORE = 950, WATER = WATER_Y, LAND = -0.6;   // the river lies between the two z values
+const EAST = 300, NEAR_SHORE = -60;                              // past x = EAST the near bank steps back to here
 const HOOP = 14, HOOP_UP = 4;                                    // the rings round the walls and the upside-down part
 // one bright colour for each step of height, in the order the lap meets them
 const LEVELS = ['#ffb81c', '#e6377a', '#ff7a2f', '#12b3a6', '#7a4be0', '#2f7bf2', '#f2542d', '#1fae6b', '#ffb81c'];
-const CREAM = '#efe6d6', ROAD = '#4b505c';
+const CREAM = '#efe6d6', ROAD = '#43474f', CONCRETE = '#d3d0c8', STEEL = '#c3c9cf';
+// the three machines of the relay, in the order of js/sky/relay.js, and where a driver's camera sits on each
+const MACHINES = ['hypercar', 'skiff', 'swift'], EYES = [[1.35, 1.42], [3.2, 1.9], [2.9, 1.75]];
 const o = {}, o2 = {};
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Qy = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 
@@ -27,27 +29,6 @@ function canvasTexture(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-// eight painted patterns side by side, for the pillars; each repeats up the pillar
-const MURALS = 8;
-function muralTexture() {
-  const P = [['#ffb81c', '#12305c', '#ffffff'], ['#e6377a', '#ffd34d', '#3a1a5e'], ['#12b3a6', '#fff3d6', '#f2542d'], ['#2f7bf2', '#ffb81c', '#ffffff'], ['#7a4be0', '#ff9ec4', '#ffd34d'], ['#f2542d', '#17324f', '#ffe3b0'], ['#1fae6b', '#ffe14d', '#0f3d3a'], ['#ff7a2f', '#ffffff', '#1d4fb8']];
-  return canvasTexture(1024, 512, (x) => {
-    P.forEach(([a, b, c], k) => {
-      const W = 128, H = 512; x.save(); x.beginPath(); x.rect(k * W, 0, W, H); x.clip(); x.translate(k * W, 0);
-      x.fillStyle = a; x.fillRect(0, 0, W, H);
-      const tri = (p, f) => { x.fillStyle = f; x.beginPath(); p.forEach(([u, v], i) => (i ? x.lineTo(u, v) : x.moveTo(u, v))); x.fill(); };
-      if (k === 0) for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) { tri([[i * 64, j * 128], [i * 64 + 64, j * 128], [i * 64 + 32, j * 128 + 64]], b); tri([[i * 64, j * 128 + 128], [i * 64 + 64, j * 128 + 128], [i * 64 + 32, j * 128 + 64]], c); }
-      if (k === 1) for (let j = -2; j < 10; j++) tri([[0, j * 64], [W, j * 64 + 128], [W, j * 64 + 160], [0, j * 64 + 32]], j % 2 ? b : c);
-      if (k === 2) for (let j = 0; j < 4; j++) for (const [r, f] of [[58, b], [42, c], [26, a], [12, b]]) { x.fillStyle = f; x.beginPath(); x.arc(64, j * 128 + 64, r, 0, 7); x.fill(); }
-      if (k === 3) for (let j = -1; j < 9; j++) for (let q = 0; q < 2; q++) { x.strokeStyle = q ? c : b; x.lineWidth = 13; x.beginPath(); for (let i = 0; i <= 4; i++) x.lineTo(i * 32, j * 64 + q * 32 + (i % 2 ? 30 : 0)); x.stroke(); }
-      if (k === 4) for (let j = 0; j < 8; j++) for (let i = 0; i < 2; i++) { x.fillStyle = (i + j) % 2 ? b : a; x.fillRect(i * 64, j * 64, 64, 64); tri([[i * 64 + 32, j * 64 + 8], [i * 64 + 56, j * 64 + 32], [i * 64 + 32, j * 64 + 56], [i * 64 + 8, j * 64 + 32]], (i + j) % 2 ? a : c); }
-      if (k === 5) for (let j = 0; j < 4; j++) { x.fillStyle = j % 2 ? b : c; x.beginPath(); x.arc(j % 2 ? 0 : 128, j * 128 + 64, 100, 0, 7); x.fill(); x.fillStyle = a; x.beginPath(); x.arc(j % 2 ? 0 : 128, j * 128 + 64, 58, 0, 7); x.fill(); }
-      if (k === 6) for (let j = 0; j < 8; j++) { x.fillStyle = j % 2 ? c : a; x.fillRect(0, j * 64, W, 64); for (let i = 0; i < 4; i++) tri([[i * 32, j * 64 + 64], [i * 32 + 16, j * 64 + 14], [i * 32 + 32, j * 64 + 64]], b); }
-      if (k === 7) for (let j = 0; j < 4; j++) { x.fillStyle = b; x.fillRect(0, j * 128 + 10, W, 40); x.fillStyle = c; x.fillRect(0, j * 128 + 62, W, 14); for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? a : c; x.fillRect(i * 32, j * 128 + 14, 32, 32); } }
-      x.restore();
-    });
-  });
 }
 const glowTexture = () => canvasTexture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.16, 'rgba(255,246,220,.95)'); g.addColorStop(0.22, 'rgba(255,226,170,.42)'); g.addColorStop(1, 'rgba(255,200,130,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
 
@@ -83,7 +64,7 @@ export class SkyWorld extends World {
 
   buildWater() {
     this.waterKind = 'river';
-    this.land = (x, z) => Math.max(SHORE - z, z - FAR_SHORE);
+    this.land = this.T.land;
     const n = this.noise, size = 128;
     // small ripples, tileable, as a normal map
     const h = (x, y) => { let s = 0; for (const [a, b, w, p] of [[1, 2, 1, 0], [3, 1, 0.7, 2], [2, 5, 0.5, 4], [7, 3, 0.35, 1], [5, 9, 0.25, 3], [11, 6, 0.18, 5]]) s += w * Math.sin((x * a + y * b) / size * Math.PI * 2 + p); return s; };
@@ -95,10 +76,10 @@ export class SkyWorld extends World {
       }
       x.putImageData(im, 0, 0);
     }, false);
-    map.repeat.set(56, 6);
+    map.repeat.set(56, 7);
     this.waterMat = new THREE.MeshPhongMaterial({ color: '#1d74b4', specular: '#ffd9a0', shininess: 60, normalMap: map, normalScale: new THREE.Vector2(0.22, 0.22) });
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, FAR_SHORE - SHORE + 60).rotateX(-Math.PI / 2), this.waterMat);
-    w.position.set(this.center.x, WATER, (SHORE + FAR_SHORE) / 2); w.receiveShadow = !this.lite;
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, FAR_SHORE - NEAR_SHORE + 60).rotateX(-Math.PI / 2), this.waterMat);
+    w.position.set(this.center.x, WATER, (NEAR_SHORE + FAR_SHORE) / 2); w.receiveShadow = !this.lite;
     this.scene.add(w); void n;
   }
 
@@ -114,18 +95,24 @@ export class SkyWorld extends World {
       x.fillStyle = '#e9e4d8'; x.fillRect(34, 34, 222, 6); x.fillRect(34, 34, 6, 222); x.fillRect(250, 34, 6, 222); x.fillRect(34, 250, 222, 6);
       x.fillStyle = '#f2d98a'; for (let i = 40; i < 256; i += 24) { x.fillRect(16, i, 2, 13); x.fillRect(i, 16, 13, 2); }
     });
-    const land = (z0, z1, map, c) => {
-      const g = new THREE.PlaneGeometry(9000, z1 - z0).rotateX(-Math.PI / 2); g.translate(cx, LAND - 0.05, (z0 + z1) / 2);
+    const W0 = cx - 4500, W1 = cx + 4500;
+    const land = (z0, z1, map, c, x0 = W0, x1 = W1) => {
+      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, LAND - 0.05, (z0 + z1) / 2);
       const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / B, -p.getZ(i) / B);
       const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, color: c })); m.receiveShadow = true; this.scene.add(m);
     };
-    land(-3200, SHORE - 26, tile, '#ffffff'); land(SHORE - 26, SHORE, null, '#d8cbb4');
+    land(-3200, NEAR_SHORE - 26, tile, '#ffffff'); land(NEAR_SHORE - 26, NEAR_SHORE, tile, '#ffffff', W0, EAST); land(NEAR_SHORE - 26, NEAR_SHORE, null, '#d8cbb4', EAST, W1);
+    land(NEAR_SHORE, SHORE - 26, tile, '#ffffff', W0, EAST); land(SHORE - 26, SHORE, null, '#d8cbb4', W0, EAST);
     land(FAR_SHORE, FAR_SHORE + 60, null, '#cfd8a8'); land(FAR_SHORE + 60, 4000, tile, '#f3ffe0');
     const g = [];
     const box = (x, y, z, w, h, d, c) => g.push(vcolor(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col(c)));
-    for (const [z, s] of [[SHORE, 1], [FAR_SHORE, -1]]) { box(cx, -6.4, z, 9000, 12, 1.4, '#cbb899'); box(cx, -0.1, z, 9000, 0.6, 2.4, '#f1e4c8'); box(cx, -4.6, z + s, 9000, 1.2, 0.3, '#12b3a6'); }
+    const quay = (x0, x1, z0, z1, s) => {   // a stone wall along the water, with a pale cap
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+      box(x, -6.4, z, w || 1.4, 12, d || 1.4, '#cbb899'); box(x, -0.1, z, w || 2.4, 0.6, d || 2.4, '#f1e4c8'); void s;
+    };
+    quay(W0, EAST, SHORE, SHORE); quay(EAST, EAST, NEAR_SHORE, SHORE); quay(EAST, W1, NEAR_SHORE, NEAR_SHORE); quay(W0, W1, FAR_SHORE, FAR_SHORE);
     // the level ground the start straight, the pits and the grandstand stand on
-    box(-60, -0.36, -40, 780, 0.6, 176, '#d6cfc2');
+    box(-90, -0.36, -40, 778, 0.6, 176, '#d6cfc2');
     // an island for the tower the road winds round
     const T = this.T, [a, b] = T.marks.climb;
     this.spiral = [0, 0]; let n = 0; for (let s = Math.round(a) + 150; s < b - 150; s += 5) { this.spiral[0] += T.x[s % T.N]; this.spiral[1] += T.z[s % T.N]; n++; } this.spiral = this.spiral.map((q) => q / n);
@@ -133,6 +120,13 @@ export class SkyWorld extends World {
     const lawn = new THREE.CylinderGeometry(58, 58, 0.5, 40).translate(this.spiral[0], 0.1, this.spiral[1]); g.push(vcolor(lawn.toNonIndexed(), col('#7fae55')));
     const m = new THREE.Mesh(mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q))), new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true;
     this.scene.add(m);
+  }
+
+  // how much wider the road is at s: the piers and the landing strip have a bay down each side to park in
+  bay(s) {
+    const R = this.T.relay, L = this.T.L; s = ((s % L) + L) % L; let w = 0;
+    for (const d of [R.out, R.back, R.land]) w = Math.max(w, Math.min(clamp((s - d.a + 24) / 24, 0, 1), clamp((d.b + 24 - s) / 24, 0, 1)));
+    return w * w * (3 - 2 * w) * 5.4;
   }
 
   // sweep a cross-section [[lat, lift], ...] along the road, whichever way up it is; colour(j, s) or a list
@@ -143,8 +137,9 @@ export class SkyWorld extends World {
       for (let s = s0; s <= s1 + 1e-6; s += step) {
         if (!on(s)) { run = 0; continue; }
         const b = pos.length / 3;
-        sampleSky(T, s, prof[j][0], o, prof[j][1]); pos.push(o.x, o.y, o.z);
-        sampleSky(T, s, prof[j + 1][0], o, prof[j + 1][1]); pos.push(o.x, o.y, o.z);
+        const w = this.bay(s), at = (q) => sampleSky(T, s, Math.abs(q[0]) > T.half - 0.8 ? q[0] + Math.sign(q[0]) * w : q[0], o, q[1]);
+        at(prof[j]); pos.push(o.x, o.y, o.z);
+        at(prof[j + 1]); pos.push(o.x, o.y, o.z);
         const c = (typeof color === 'function' ? color(j, s) : color[j]) || white; cols.push(c.r, c.g, c.b, c.r, c.g, c.b);
         if (run++) idx.push(b - 2, b, b - 1, b - 1, b, b + 1);
       }
@@ -157,11 +152,11 @@ export class SkyWorld extends World {
   buildTrack() {
     const T = this.T, L = T.L, h = T.half, P = T.pit, W = h + 1.2;
     this.runoff = 1.2;
-    const at = (s) => ((Math.floor(s) % L) + L) % L, solid = (s) => !T.gap[at(s)];
-    const lev = LEVELS.map(col), white = col('#f7f5ee'), road = col(ROAD), coil = col('#c98a4a'), cream = col(CREAM), shade = col('#cfc3b0'), dark = road.clone().multiplyScalar(0.88), hot = col('#ff5a1f');
+    const at = (s) => ((Math.floor(s) % L) + L) % L, solid = (s) => T.deck[at(s)] === 1;
+    const lev = LEVELS.map(col), white = col('#f7f5ee'), road = col(ROAD), cream = col(CREAM), shade = col('#cfc3b0'), dark = road.clone().multiplyScalar(0.88), hot = col('#ff5a1f');
     const lc = (s) => lev[T.level[at(s)]];
     const [lip, touch] = [T.marks.lip, T.marks.touch];
-    // the road: edge colour, white line, tarmac, a copper magnet rail each side, tarmac, a dashed middle
+    // the road: edge colour, white line, tarmac, a dashed middle
     const ramp = (s) => s > lip - 70 && s < lip, land = (s) => s > touch && s < touch + 60;
     const lat = [-W, -h + 0.35, -h + 0.75, -5.2, -4.5, -0.12, 0.12, 4.5, 5.2, h - 0.75, h - 0.35, W];
     // the dashes are their own pieces, so their ends are sharp
@@ -171,7 +166,6 @@ export class SkyWorld extends World {
       const j = q + j0;
       if (j === 0 || j === 10) return lc(s);
       if (j === 1 || j === 9) return white;
-      if (j === 3 || j === 7) return coil;
       if (ramp(s) || land(s)) return Math.floor(s / 8) % 2 ? (ramp(s) ? hot : lc(s)) : white;
       return j === 4 || j === 6 ? dark : road;
     }, { on: solid }));
@@ -181,16 +175,19 @@ export class SkyWorld extends World {
     // the walls each side (open along the pit lane), and the box girder that carries it all
     const pit = (s) => { const q = at(s), a = q > L / 2 ? q - L : q; return a > P.inS - 40 && a < P.outS + 40; };
     const bits = [];
-    for (const sd of [1, -1]) bits.push(this.sweep([[sd * W, 0], [sd * W, 1.0], [sd * (W + 0.45), 1.0], [sd * (W + 0.45), -1.3]], (j, s) => (j === 1 ? white : j === 0 ? cream : lc(s)), { on: (s) => solid(s) && !(sd === P.side && pit(s)) }));
-    const raised = (s) => solid(s) && T.y[at(s)] > 1.5;
-    bits.push(this.sweep([[W + 0.45, -1.3], [4.4, -2.9], [-4.4, -2.9], [-W - 0.45, -1.3]], (j, s) => (j === 1 ? lc(s) : j === 0 ? cream : shade), { on: raised }));
-    // the two cut ends at the jump
-    for (const s of [lip - 0.6, touch + 0.6]) {
-      const prof = [[W + 0.45, 0], [W + 0.45, -1.3], [4.4, -2.9], [-4.4, -2.9], [-W - 0.45, -1.3], [-W - 0.45, 0]], pos = [], cols = [];
+    for (const sd of [1, -1]) bits.push(this.sweep([[sd * W, 0], [sd * W, 1.0], [sd * (W + 0.45), 1.0], [sd * (W + 0.45), -1.3]], (j) => (j === 1 ? white : cream), { on: (s) => solid(s) && !(sd === P.side && pit(s)) }));
+    const raised = (s) => solid(s) && (T.y[at(s)] > 1.5 || T.y[at(s)] < -0.8);
+    bits.push(this.sweep([[W + 0.45, -1.3], [4.4, -2.9], [-4.4, -2.9], [-W - 0.45, -1.3]], (j) => (j === 1 ? shade : cream), { on: raised }));
+    // the cut ends, wherever the road stops
+    const ends = []; for (let i = 0; i < L; i++) if (T.deck[i] !== T.deck[(i + 1) % L]) ends.push(T.deck[i] ? i : i + 1);
+    for (const s of ends) {
+      const X = W + 0.45 + this.bay(s), hot = Math.min(Math.abs(s - lip), Math.abs(s - touch)) < 4 ? col('#ff5a1f') : cream, prof = [[X, 0], [X, -1.3], [4.4, -2.9], [-4.4, -2.9], [-X, -1.3], [-X, 0]], pos = [], cols = [];
       const pt = (q) => { sampleSky(T, s, q[0], o, q[1]); pos.push(o.x, o.y, o.z); cols.push(hot.r, hot.g, hot.b); };
       for (let i = 1; i < prof.length - 1; i++) { pt(prof[0]); pt(prof[i]); pt(prof[i + 1]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); bits.push(g);
     }
+    // a striped barrier across the end of the road the cars stop on
+    { const e = T.marks.runout[1] - 3, n = 10; for (let k = 0; k < n; k++) { sampleSky(T, e, -W + (k + 0.5) * 2 * W / n, o, 0.75); M4.makeBasis(va.set(o.fx, o.fy, o.fz), vb.set(o.ux, o.uy, o.uz), vc.set(o.wx, o.wy, o.wz)).setPosition(o.x, o.y, o.z); const q = vcolor(new THREE.BoxGeometry(1.2, 1.5, 2 * W / n), k % 2 ? white : col('#e2472f')).applyMatrix4(M4); q.deleteAttribute('uv'); bits.push(q); } }
     const flat = bits.map((b) => (b.index ? b.toNonIndexed() : b));
     const body = new THREE.Mesh(mergeGeometries(flat), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     body.castShadow = true; body.receiveShadow = true;
@@ -205,7 +202,7 @@ export class SkyWorld extends World {
     this.decoM = new THREE.Mesh(mergeGeometries(chk), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     this.decoM.receiveShadow = true; this.scene.add(this.decoM);
 
-    this.buildGantry(); this.buildSupports(); this.buildTunnel();
+    this.buildGantry(); this.buildSupports(); this.buildCourse();
   }
 
   buildGantry() {
@@ -220,7 +217,7 @@ export class SkyWorld extends World {
     this.scene.add(g);
   }
 
-  // Painted pillars under the whole lap. One is moved along, or split into a pair of legs, where a lower
+  // Plain concrete pillars under the road. One is moved along, or split into a pair of legs, where a lower
   // piece of road (or the start straight and the pits) is in its way.
   buildSupports() {
     const T = this.T, geo = [], caps = [], hoops = [], lite = this.lite, r = rng(77);
@@ -234,16 +231,15 @@ export class SkyWorld extends World {
     this.pillars = [];
     const pillar = (x, z, top, w = 1) => {
       const base = this.land(x, z) > 0 ? LAND - 1 : WATER - 4, H = top - base; if (H < 3) return;
-      const seg = lite ? 10 : 16, rt = 2.5 * w, rb = (2.7 + H * 0.008) * w, g = new THREE.CylinderGeometry(rt, rb, H, seg, 1, true), uv = g.attributes.uv, k = Math.floor(r() * MURALS);
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (k + 0.02 + uv.getX(i) * 0.96) / MURALS, uv.getY(i) * H / 34);
-      geo.push(g.translate(x, base + H / 2, z)); this.pillars.push([x, z, top]);
-      caps.push(vcolor(new THREE.CylinderGeometry(rt * 1.5, rt, 1.8, seg).translate(x, top - 0.6, z), col('#ffcf5a')));
-      if (base < LAND - 2) caps.push(vcolor(new THREE.CylinderGeometry(rb * 1.9, rb * 2.1, 3, seg).translate(x, WATER + 0.8, z), col('#f1e4c8')));
+      const seg = lite ? 10 : 16, rt = 2.5 * w, rb = (2.7 + H * 0.008) * w;
+      geo.push(vcolor(new THREE.CylinderGeometry(rt, rb, H, seg, 1, true).translate(x, base + H / 2, z), col(CONCRETE))); this.pillars.push([x, z, top]);
+      caps.push(vcolor(new THREE.CylinderGeometry(rt * 1.5, rt, 1.8, seg).translate(x, top - 0.6, z), col(CONCRETE)));
+      if (base < LAND - 2) caps.push(vcolor(new THREE.CylinderGeometry(rb * 1.9, rb * 2.1, 3, seg).translate(x, WATER + 0.8, z), col(CONCRETE)));
     };
     const slab = (a, b, w, c) => {   // a square beam between two points
       const g = new THREE.BoxGeometry(w, w, a.distanceTo(b)); M4.lookAt(b, a, UP).setPosition(va.copy(a).add(b).multiplyScalar(0.5)); caps.push(vcolor(g.applyMatrix4(M4), col(c)));
     };
-    const free = (s) => { const i = ((Math.round(s) % T.N) + T.N) % T.N; return !T.gap[i] && !T.gap[(i + 8) % T.N] && !T.gap[(i - 8 + T.N) % T.N]; };
+    const free = (s) => { const i = ((Math.round(s) % T.N) + T.N) % T.N; return T.deck[i] && T.deck[(i + 8) % T.N] && T.deck[(i - 8 + T.N) % T.N]; };
     const turned = (s) => T.uy[((Math.round(s) % T.N) + T.N) % T.N] < 0.55;
     for (let s = 0; s < T.L; s += 74) {
       if (turned(s)) continue;
@@ -255,7 +251,7 @@ export class SkyWorld extends World {
         let done = false;
         for (const w of [17, 22, 28]) {
           const hx = -o.tz, hz = o.tx, a = new THREE.Vector3(o.x + hx * w, o.y - 1.6, o.z + hz * w), b = new THREE.Vector3(o.x - hx * w, o.y - 1.6, o.z - hz * w);
-          if (clear(a.x, a.z, a.y) && clear(b.x, b.z, b.y)) { pillar(a.x, a.z, a.y, 0.8); pillar(b.x, b.z, b.y, 0.8); slab(a, b, 2.6, '#ffcf5a'); done = true; break; }
+          if (clear(a.x, a.z, a.y) && clear(b.x, b.z, b.y)) { pillar(a.x, a.z, a.y, 0.8); pillar(b.x, b.z, b.y, 0.8); slab(a, b, 2.6, CONCRETE); done = true; break; }
         }
         if (done) break;
       }
@@ -264,41 +260,33 @@ export class SkyWorld extends World {
     const ring = new THREE.TorusGeometry(HOOP, 0.75, lite ? 6 : 8, lite ? 28 : 44);
     let k = 0;
     for (let s = 0; s < T.L; s += 40) {
-      if (!turned(s) || T.gap[s]) continue;
+      if (!turned(s) || !T.deck[s]) continue;
       sampleSky(T, s, 0, o, HOOP_UP);
       M4.makeBasis(va.set(o.wx, o.wy, o.wz), vb.set(o.ux, o.uy, o.uz), vc.set(-o.fx, -o.fy, -o.fz)).setPosition(o.x, o.y, o.z);
-      hoops.push(vcolor(ring.clone().applyMatrix4(M4), col(LEVELS[k % 8])));
+      hoops.push(vcolor(ring.clone().applyMatrix4(M4), col(STEEL)));
       if (k++ % 2 === 0 && clear(o.x, o.z, o.y - HOOP)) pillar(o.x, o.z, o.y - HOOP + 0.4, 1.1);
     }
-    const tex = this.muralTex = muralTexture();
-    const pm = new THREE.Mesh(mergeGeometries(geo), new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.22 })); pm.castShadow = pm.receiveShadow = true;
-    const cm = new THREE.Mesh(mergeGeometries([...caps.map((g) => g.toNonIndexed()), ...hoops.map((g) => g.toNonIndexed())]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a2a18' })); cm.castShadow = true;
+    // the two piers stand on rows of piles in the water
+    for (const [a, b] of [T.marks.pier1, T.marks.pier2]) for (let s = a + 22; s < b; s += 26) for (const l of [-11, 0, 11]) { sampleSky(T, s, l, o, -1.5); if (this.land(o.x, o.z) < 0) caps.push(vcolor(new THREE.CylinderGeometry(0.8, 0.8, o.y - WATER + 4, 10).translate(o.x, (o.y + WATER - 4) / 2, o.z), col(CONCRETE))); }
+    void r;
+    const pm = new THREE.Mesh(mergeGeometries(geo), new THREE.MeshLambertMaterial({ vertexColors: true })); pm.castShadow = pm.receiveShadow = true;
+    const cm = new THREE.Mesh(mergeGeometries([...caps, ...hoops].map((g) => g.toNonIndexed())), new THREE.MeshLambertMaterial({ vertexColors: true })); cm.castShadow = true;
     this.scene.add(pm, cm);
   }
 
-  // the one dark part of the lap: a painted tube with slots that let the low sun in
-  buildTunnel() {
-    const T = this.T, [a, b] = T.marks.tunnel.map(Math.round), R = 13, n = 14, a0 = -0.33, a1 = Math.PI + 0.33;
-    const arc = (r) => Array.from({ length: n + 1 }, (_, i) => { const q = a0 + (a1 - a0) * i / n; return [Math.cos(q) * r, 3 + Math.sin(q) * r]; });
-    const slot = (s) => (s - a) % 24 >= 18, inner = arc(R), outer = arc(R + 0.8), isTop = (j) => j >= 5 && j <= 8;
-    const parts = [];
-    const dk = col('#1b1f2b'), rib = col('#ffb81c'), tones = ['#12b3a6', '#2f7bf2', '#e6377a', '#ff7a2f'].map(col);
-    for (let j = 0; j < n; j++) {
-      const on = isTop(j) ? (s) => !slot(s + 0.01) : () => true;
-      parts.push(this.sweep([inner[j], inner[j + 1]], () => dk, { s0: a, s1: b, step: 2, on }));
-      parts.push(this.sweep([outer[j], outer[j + 1]], (q, s) => tones[(Math.floor((s - a) / 24) + (j >> 2)) % 4], { s0: a, s1: b, step: 2, on }));
+  // where there is no road: buoys along the water course, and thin rings of light to fly through
+  buildCourse() {
+    const T = this.T, R = T.relay, g = [], rings = [], red = col('#e2472f'), white = col('#f7f5ee');
+    for (let s = R.out.b + 40, k = 0; s < R.back.a - 30; s += 46, k++) for (const sd of [1, -1]) {
+      sampleSky(T, s, sd * 36, o); const c = k % 2 ? white : red;
+      g.push(vcolor(new THREE.ConeGeometry(1.1, 3.4, 10).translate(o.x, WATER + 1.7, o.z), c), vcolor(new THREE.CylinderGeometry(1.5, 1.3, 0.9, 12).translate(o.x, WATER + 0.2, o.z), white));
     }
-    for (const s of [a, b - 1]) parts.push(this.sweep(arc(R + 0.4).map((p) => p), () => rib, { s0: s, s1: s + 1, step: 1 }));
-    const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; this.scene.add(m);
-    // light: a soft beam from each slot to the road, and the bright patch where it lands
-    const pos = [], cols = [], quad = (p, k) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...p[i]); cols.push(k[i], k[i] * 0.84, k[i] * 0.58); } };
-    const pt = (s, l, u) => { sampleSky(T, s, l, o, u); return [o.x, o.y, o.z]; };
-    for (let s = a + 18; s < b - 6; s += 24) {
-      for (const d of [0, 6]) quad([pt(s + d, -4.5, 15.5), pt(s + d, 4.5, 15.5), pt(s + d - 5, 7, 0.1), pt(s + d - 5, -7, 0.1)], [0.1, 0.1, 0.015, 0.015]);
-      quad([pt(s - 6, -7, 0.06), pt(s - 6, 7, 0.06), pt(s + 1, 7, 0.06), pt(s + 1, -7, 0.06)], [0.3, 0.3, 0.3, 0.3]);
+    const ring = new THREE.TorusGeometry(26, 0.35, 6, 48);
+    for (let s = T.marks.runout[1] + 330; s < R.land.a - 200; s += 420) {
+      sampleSky(T, s, 0, o, T.air[Math.floor(s)]);
+      rings.push(ring.clone().applyMatrix4(M4.makeBasis(va.set(o.wx, o.wy, o.wz), vb.set(o.ux, o.uy, o.uz), vc.set(-o.fx, -o.fy, -o.fz)).setPosition(o.x, o.y, o.z)));
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    this.scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+    this.scene.add(new THREE.Mesh(mergeGeometries(g.map((q) => q.toNonIndexed())), new THREE.MeshLambertMaterial({ vertexColors: true })), new THREE.Mesh(mergeGeometries(rings), new THREE.MeshBasicMaterial({ color: '#dff6ff' })));
   }
 
   // the crowd sits beside the start straight, in two stands: never under the road that crosses above
@@ -306,7 +294,7 @@ export class SkyWorld extends World {
     const T = this.T, P = T.pit, sd = P.side, l = -sd * (T.half + this.runoff + 3);
     this.standCorners = []; const rows = this.lite ? 10 : 13;
     const over = []; for (let i = 0; i < T.N; i += 4) if (T.y[i] > 20 && T.z[i] > 0 && T.z[i] < 45 && T.x[i] > -320 && T.x[i] < 260) over.push(T.x[i]);
-    const x0 = Math.min(...over) - 22, x1 = Math.max(...over) + 22, specs = [];
+    const x0 = over.length ? Math.min(...over) - 22 : 1e9, x1 = over.length ? Math.max(...over) + 22 : 1e9, specs = [];
     if (x0 > P.inS + 40) specs.push({ s0: P.inS + 10, s1: Math.min(P.outS, x0), lat0: l, dir: -sd, rows });
     if (x1 < P.outS - 30) specs.push({ s0: Math.max(P.inS + 10, x1), s1: P.outS, lat0: l, dir: -sd, rows });
     this.stands = new Stands(this, r, specs);
@@ -319,7 +307,7 @@ export class SkyWorld extends World {
     this.buildBridge();
     // trees along both banks and in the squares
     const spots = [], T = this.T, open = (x, z, d) => this.dist(x, z) > d && !this.kept(x, z);
-    for (let x = -1500; x < 2100; x += this.lite ? 26 : 15) { if (open(x, SHORE - 14, 16)) spots.push([x + r.range(-3, 3), SHORE - 14 + r.range(-4, 4), r.range(0.8, 1.25)]); if (r() < 0.7) spots.push([x + r.range(-6, 6), FAR_SHORE + r.range(14, 54), r.range(0.9, 1.5)]); }
+    for (let x = -1500; x < 2700; x += this.lite ? 26 : 15) { const z = (x < EAST - 14 ? SHORE : NEAR_SHORE) - 14; if (open(x, z, 16)) spots.push([x + r.range(-3, 3), z + r.range(-4, 4), r.range(0.8, 1.25)]); if (r() < 0.7) spots.push([x + r.range(-6, 6), FAR_SHORE + r.range(14, 54), r.range(0.9, 1.5)]); }
     for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; spots.push([this.spiral[0] + Math.cos(a) * 49, this.spiral[1] + Math.sin(a) * 49, 0.9]); }
     const im = new THREE.InstancedMesh(treeGeo('round', !this.lite, 5), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), spots.length), c = new THREE.Color();
     spots.forEach(([x, z, s], i) => { Q.setFromAxisAngle(UP, i); im.setMatrixAt(i, M4.compose(va.set(x, LAND, z), Q, vb.setScalar(s))); im.setColorAt(i, c.setHSL(0, 0, r.range(0.82, 1.12))); });
@@ -328,7 +316,7 @@ export class SkyWorld extends World {
   }
 
   buildNature(r) {
-    const ok = (x, z) => z > SHORE + 24 && z < FAR_SHORE - 24 && this.dist(x, z) > 34 && Math.hypot(x - this.spiral[0], z - this.spiral[1]) > 90;
+    const ok = (x, z) => this.land(x, z) < -24 && this.dist(x, z) > 62 && Math.hypot(x - this.spiral[0], z - this.spiral[1]) > 90;
     const spots = []; let guard = 0; const n = this.lite ? 14 : 30;
     while (spots.length < n && guard++ < 4000) { const x = r.range(-1400, 2100), z = r.range(SHORE, FAR_SHORE); if (ok(x, z) && !spots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 45)) spots.push([x, z, r() * 6.28, spots.length % 3 ? 0 : 1]); }
     this.boats = new Boats(spots, this.lite, ok); this.boats.group.position.y = WATER + 0.75; this.scene.add(this.boats.group);
@@ -362,9 +350,10 @@ export class SkyWorld extends World {
     // the tower the spiral climbs round
     const st = D.find((d) => d.name === 'stepped_tower') || tall[0] || D[0]; put(this.spiral[0], this.spiral[1], st, st.h * 1.3, '#ffcf5a', true);
     const colsN = lite ? 15 : 24, rowsN = lite ? 6 : 9;
-    for (let j = 0; j < rowsN; j++) for (let i = -10; i < colsN - 4; i++) {
+    for (let j = 0; j < rowsN; j++) for (let i = -10; i < colsN; i++) {
       const cx = i * B + 62, cz = -(j * B + 48);                       // block centres on the ground tile
       if (cz > -140 && cx > -360 && cx < 290) continue;                // the start, the pits and the paddock
+      if (this.land(cx, cz) < 46) continue;                            // the river
       const big = r() < (j < 5 ? 0.5 : 0.28);
       if (big) { const d = pick(tall), h = d.h * r.range(d.s[0], d.s[1]); if (put(cx + r.range(-8, 8), cz + r.range(-8, 8), d, h, pick(r() < 0.45 ? gold : r() < 0.6 ? brick : r() < 0.7 ? cream : sea))) continue; }
       for (const [a, b] of [[-24, -22], [24, 22]]) { const d = pick(all), h = d.h * r.range(d.s[0], d.s[1]); if (!put(cx + a, cz + b, d, h, pick(r() < 0.6 ? brick : cream)) && low.length) { const q = pick(low); put(cx + a, cz + b, q, q.h, pick(brick)); } }
@@ -385,87 +374,129 @@ export class SkyWorld extends World {
     im.castShadow = !this.lite; this.scene.add(im);
   }
 
-  // ---- the cars -------------------------------------------------------------------------------------------
+  // ---- the cars, boats and aircraft --------------------------------------------------------------------------
   buildCars() {
     super.buildCars();
-    this.carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.35, envMapIntensity: 1.1, side: THREE.DoubleSide });
-    // the safety car is the same kind of machine, in silver
+    this.relay = new Relay(this.T);
+    // the safety car is the same car in silver, drawn with the others; only its lamps are its own
     this.scene.remove(this.scCar); this.scCar = new THREE.Group();
-    const b = new THREE.Mesh(skyCarGeometry('#dfe4ea', '#ff8a1f', CAR_SCALE), this.carMat); b.castShadow = true; this.scCar.add(b);
-    [0.35, -0.35].forEach((z, k) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.4), this.scLamps[k]); l.position.set(-0.3, 1.32, z * CAR_SCALE); this.scCar.add(l); });
+    [0.35, -0.35].forEach((z, k) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.4), this.scLamps[k]); l.position.set(-0.5, 1.56, z * CAR_SCALE); this.scCar.add(l); });
     this.scCar.visible = false; this.scene.add(this.scCar);
     const inst = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.carGroup.add(im); return im; };
-    const add = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const wake = canvasTexture(128, 64, (x) => {
+      const a = x.createLinearGradient(128, 0, 0, 0); a.addColorStop(0, 'rgba(255,255,255,.95)'); a.addColorStop(0.3, 'rgba(255,255,255,.5)'); a.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = a; x.beginPath(); x.moveTo(128, 26); x.lineTo(0, 0); x.lineTo(0, 64); x.lineTo(128, 38); x.fill();
+    });
     this.fx = {
-      spine: inst(new THREE.BoxGeometry(0.2, 0.05, 0.13).scale(CAR_SCALE, CAR_SCALE, CAR_SCALE), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 24 * 8),
-      skirt: inst(skirtGeometry(CAR_SCALE), new THREE.MeshLambertMaterial({ color: '#ffb81c', emissive: '#5a3a00' }), 24),
-      jet: inst(new THREE.ConeGeometry(0.2, 1.7, 8, 1, true).translate(0, -0.85, 0).rotateX(Math.PI).translate(0, -1.7, 0).scale(CAR_SCALE, CAR_SCALE, CAR_SCALE), add('#8fd4ff', 0.3), 24 * 4),
-      hover: inst(new THREE.PlaneGeometry(4.6, 2.5).rotateX(-Math.PI / 2).scale(CAR_SCALE, 1, CAR_SCALE), Object.assign(add('#5fdcff', 0.5), { map: glowTexture() }), 24),
-      fan: inst(new THREE.CircleGeometry(0.36, 20).rotateY(-Math.PI / 2).scale(CAR_SCALE, CAR_SCALE, CAR_SCALE), add('#6fe6ff', 0.8), 24),
+      wake: inst(new THREE.PlaneGeometry(26, 7).rotateX(-Math.PI / 2).translate(-14, 0, 0), new THREE.MeshBasicMaterial({ map: wake, transparent: true, depthWrite: false, opacity: 0.85 }), 72),
+      // the power pack as it crosses from one machine to the next
+      pack: inst(new THREE.CapsuleGeometry(0.42, 1.1, 6, 14).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff0b8' }), 24),
+      halo: inst(new THREE.SphereGeometry(1.35, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffb43a', transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false }), 24),
     };
-    this.fx.spine.setColorAt(0, col('#fff')); this.fx.fan.setColorAt(0, col('#fff'));
+    this.pool = []; this.poolN = 0;
   }
-  carGeo(t) {
-    const key = t.c1 + t.c2;
-    if (!this.geoCache.has(key)) this.geoCache.set(key, skyCarGeometry(t.c1, t.c2, CAR_SCALE));
-    return this.geoCache.get(key);
+  // every team races the same three machines in its own colours
+  applyModel() {
+    const simple = (on) => { for (const q of this.carObjs.values()) q.body.visible = on; for (const q of this.paddock?.spares || []) q.mesh.visible = on; };
+    if (this.machines) { simple(false); return; }
+    this.machinesReady ||= Promise.all(MACHINES.map(loadCar)).then((models) => {
+      if (this.disposed) return;
+      this.machines = models.map((m) => new Fleet(this, m, CAR_SCALE, 80)); this.machines[0].setGlow(1.1); simple(false);
+    }).catch((e) => console.warn('the relay models failed to load, keeping the simple cars', e));
   }
-  applyModel() {}   // every team flies the 2091 body; the garage's cars belong to the other races
   setCars(cars) {
-    if (!this.env) { this.env = skyEnv(this.renderer, this); this.carMat.envMap = this.env.texture; }
     super.setCars(cars);
-    for (const c of this.carObjs.values()) c.rl.position.set(-2.35 * CAR_SCALE, 1.05 * CAR_SCALE, 0);
-  }
-  setTeams(teams) {
-    super.setTeams(teams);
-    // no tires in 2091: the crew change battery packs, on the same stacks and trolleys
-    const t = this.paddock.tyres; if (!t) return;
-    const g = [vcolor(new THREE.BoxGeometry(0.62, 0.26, 0.5), col('#262b35')), vcolor(new THREE.BoxGeometry(0.64, 0.09, 0.52), col('#ffffff'))];
-    t.geometry = mergeGeometries(g);
+    for (const c of this.carObjs.values()) c.rl.position.set(-2.3 * CAR_SCALE, 0.7 * CAR_SCALE, 0);
   }
 
-  // put a car on the road at o (sampleSky), turned by yaw, whichever way up the road is
+  // Put one machine in the world: on the road, on the water or in the air. extra: how it leans and pitches
+  pin(q, m, v = 0, up = 0) {
+    const T = this.T, i = Math.floor(((m.s % T.N) + T.N) % T.N), a = va, b = vb, c = vc;
+    sampleSky(T, m.s, m.lat, o2, m.lift + up);
+    q.position.set(o2.x, o2.y, o2.z); let lean = 0, nose = 0;
+    if (m.kind === BOAT) {
+      // up on its foils at speed, down on its hull when it stops
+      const go = clamp((m.go ?? 1) * v / 22, 0, 1), f = go * go * (3 - 2 * go), t = performance.now() / 1000;
+      q.position.y = WATER - 0.75 * CAR_SCALE * (1 - f) + Math.sin(t * 1.7 + m.s * 0.05) * 0.09;
+      a.set(o2.tx, 0, o2.tz); b.set(0, 1, 0); c.set(-o2.tz, 0, o2.tx);
+      lean = clamp(v * v * T.kr[i] * 0.026, -0.42, 0.42) * f; nose = Math.sin(t * 1.1 + m.s * 0.03) * 0.012 + 0.02 * f;
+    } else {
+      a.set(o2.fx, o2.fy, o2.fz); b.set(o2.ux, o2.uy, o2.uz); c.set(o2.wx, o2.wy, o2.wz);
+      if (m.kind === PLANE) { lean = clamp(v * v * T.kr[i] * 0.008, -0.5, 0.5) + clamp(m.yaw * 1.6, -0.6, 0.6); nose = m.climb || 0; }
+    }
+    M4.makeBasis(a, b, c); q.quaternion.setFromRotationMatrix(M4).multiply(Qy.setFromAxisAngle(UP, -m.yaw));
+    q.level = (q.level || new THREE.Quaternion()).copy(q.quaternion);
+    if (lean) q.quaternion.multiply(Qy.setFromAxisAngle(vc.set(1, 0, 0), lean));
+    if (nose) q.quaternion.multiply(Qy.setFromAxisAngle(vc.set(0, 0, 1), nose));
+    return q;
+  }
+  spare() { const q = this.pool[this.poolN] ||= new THREE.Object3D(); this.poolN++; q.visible = true; return q; }
+
+  // World.update has worked out where the car is on the lap; the relay turns that into machines
   seat(ob, c, p, yaw, dt) {
-    const g = ob.group, i = Math.floor(((c ? c.dist : 0) % this.T.L + this.T.L) % this.T.L), T = this.T;
-    let up = c && (c.pit || c.dnf) ? (c.stopT > 0 ? 0.3 : 0.08) : 0.22;
-    if (c && c.landT !== undefined && !c.dnf) { ob.bump = c.landT !== ob.landT ? 1 : Math.max(0, (ob.bump || 0) - dt * 2.2); ob.landT = c.landT; up += 0.16 * Math.sin((1 - ob.bump) * 14) * ob.bump; }
-    M4.makeBasis(va.set(p.fx, p.fy, p.fz), vb.set(p.ux, p.uy, p.uz), vc.set(p.wx, p.wy, p.wz));
-    Q.setFromRotationMatrix(M4).multiply(Qy.setFromAxisAngle(UP, -yaw));
-    // in the air the nose lags the path a little; short of charge the car rocks
-    ob.air = (ob.air || 0) + ((c && T.gap[i] ? 1 : 0) - (ob.air || 0)) * Math.min(1, dt * 5);
-    if (ob.air > 0.01) Q.multiply(Qy.setFromAxisAngle(vc.set(c.short ? 0.8 : 0, 0, 1).normalize(), ob.air * (c.short ? Math.sin(performance.now() / 90) * 0.09 : 0.035)));
-    ob.hold = (ob.hold || 0) + ((c && (T.hold[i] || T.hold[(i + 40) % T.N]) ? 1 : 0) - (ob.hold || 0)) * Math.min(1, dt * 4);
-    g.position.set(p.x + p.ux * up, p.y + p.uy * up, p.z + p.uz * up); g.quaternion.copy(Q);
+    const g = ob.group;
+    if (!c) { g.position.set(p.x, p.y, p.z); g.quaternion.setFromRotationMatrix(M4.makeBasis(va.set(p.fx, p.fy, p.fz), vb.set(p.ux, p.uy, p.uz), vc.set(p.wx, p.wy, p.wz))); return; }
+    const lat = ob.lastLat ?? c.lat, d = ob.d ?? c.dist, me = ob.me ||= new THREE.Object3D(), moved = ob.d0 === undefined ? 0 : clamp(d - ob.d0, 0, 20); ob.d0 = d; ob.moved = moved;
+    ob.items = []; ob.pack = null;
+    let m;
+    if (c.pit || c.dnf) {
+      m = { kind: c.dnf ? this.relay.kind(c.i, d) : CAR, s: d, lat, lift: 0, yaw, go: 0 };
+      if (m.kind === PLANE) m.lift = this.T.air[Math.floor(((d % this.T.N) + this.T.N) % this.T.N)];
+    } else {
+      const P = this.relay.pose(c.i, d, lat); m = P.main; m.yaw += m.s === d && Math.abs(m.lat - lat) < 0.01 ? yaw : 0;
+      for (const [k, q] of P.others.entries()) { const it = this.pin(this.spare(), q, c.v); ob.items.push({ kind: q.kind, group: it, key: ':' + q.kind + k, moved: moved * Math.min(1, q.go), go: clamp(q.go * c.v / 22, 0, 1), m: q }); }
+      if (P.pack >= 0) ob.pack = { t: P.pack, air: P.at === 'grab' || P.at === 'land', from: P.from, to: P.to };
+    }
+    this.pin(me, m, c.v, c.stopT > 0 ? 0.12 : 0);
+    // a landing squats on its springs
+    if (c.landT !== undefined && !c.dnf && m.kind === CAR) { ob.bump = c.landT !== ob.landT ? 1 : Math.max(0, (ob.bump || 0) - dt * 2.2); ob.landT = c.landT; }
+    const steer = clamp(this.T.k[Math.floor(((d % this.T.N) + this.T.N) % this.T.N)] * -9 - (m.yaw || 0) * 0.8, -0.42, 0.42);
+    ob.items.push({ kind: m.kind, group: me, key: '', moved, steer, main: true, go: clamp(c.v / 22, 0, 1), m });
+    // the camera follows a point that glides from the old machine to the new one
+    const was = ob.kind; ob.kind = m.kind; ob.eye = EYES[m.kind]; ob.off ||= new THREE.Vector3();
+    if (was !== undefined && was !== m.kind && dt < 1) { ob.off.copy(g.position).sub(me.position); if (ob.off.length() > 45) ob.off.set(0, 0, 0); }
+    ob.off.multiplyScalar(Math.exp(-dt * 2.6));
+    g.position.copy(me.position).add(ob.off); g.quaternion.copy(me.level);
   }
   above(v, g, h) { v.set(0, 1, 0).applyQuaternion(g.quaternion); if (v.y < 0) h = 1.6; v.multiplyScalar(h).add(g.position); }
-  under(m, g) { m.position.set(0, -0.1, 0).applyQuaternion(g.quaternion).add(g.position); m.quaternion.copy(g.quaternion); }
+  under(m, g) { m.position.set(0, 0.07, 0).applyQuaternion(g.quaternion).add(g.position); m.quaternion.copy(g.quaternion); }
 
   update(race, alpha, dt, camera, sel, mine, tags, opts = {}) {
+    this.poolN = 0;
     super.update(race, alpha, dt, camera, sel, mine, tags, opts);
-    const F = this.fx, now = performance.now(), T = this.T, c3 = this.fxC ||= new THREE.Color(), S = CAR_SCALE;
-    let n = 0, sp = 0, jt = 0, sk = 0;
+    const F = this.fx, S = CAR_SCALE, lists = this.lists ||= [[], [], []]; let w = 0, n = 0;
+    for (const l of lists) l.length = 0;
+    const look = (t) => ({ c1: t.c1, c2: t.c2, glow: t.glow, finish: t.finish || 'satin' });
     for (const ob of this.carObjs.values()) {
-      const c = ob.car, g = ob.group; if (!g.visible) continue;
-      g.updateMatrix(); const base = g.matrix, kick = c.dnf ? -1 : kickOf(c), pw = kick < 0 ? 0 : KICKS[kick] / 20, bat = c.dnf ? 0 : Math.ceil(clamp(c.ers ?? 1, 0, 1) * 8);
-      // the eight lights: the battery left, or the eight kicks of a boost as they fire
-      for (let k = 0; k < 8; k++) {
-        F.spine.setMatrixAt(sp, M4.makeTranslation(SPINE[k][0] * S, SPINE[k][1] * S, 0).premultiply(base));
-        if (kick >= 0) c3.set(k === kick ? (now % 160 < 110 ? '#ffffff' : '#ffb81c') : k < kick ? '#4a2c00' : '#ff9d1f'); else c3.set(k < bat ? (bat <= 2 ? '#ff4a3a' : '#46f0ff') : '#12242c');
-        F.spine.setColorAt(sp++, c3);
+      const c = ob.car, g = ob.group; if (!g.visible || !ob.items) continue;
+      const L = look(c.team), empty = !!this.emptyCars?.has(c.id);
+      // on the podium lap the ceremony drives the car itself
+      if (this.carPose?.get(c.id)) { lists[CAR].push({ id: c.id, group: g, ...L, empty, selected: c.id === sel }); continue; }
+      for (const it of ob.items) {
+        lists[it.kind].push({ id: c.id + it.key + it.kind, group: it.group, ...L, moved: it.moved, steer: it.steer ?? 0, empty, selected: c.id === sel });
+        if (it.kind === BOAT && it.go > 0.05) { va.copy(it.group.position); va.y = WATER + 0.12; F.wake.setMatrixAt(w++, M4.compose(va, it.group.level, vb.set(0.4 + it.go * 0.8, 1, 0.5 + it.go * 0.5))); }
       }
-      const v = clamp(c.v / 90, 0, 1);
-      F.hover.setMatrixAt(n, M4.makeTranslation(-0.1, -0.12, 0).premultiply(base));
-      F.fan.setMatrixAt(n, M4.makeTranslation(-2.47 * S, 0.6 * S, 0).premultiply(base)); F.fan.setColorAt(n++, c3.set('#6fe6ff').multiplyScalar(0.25 + 0.45 * v).lerp(col('#ffd27a'), pw));
-      if (ob.hold > 0.03) F.skirt.setMatrixAt(sk++, M4.compose(va.set(0, 0.16 * S, 0), Q.identity(), vb.set(1, ob.hold * 1.05, 1)).premultiply(base));
-      if (ob.air > 0.05 && !c.dnf) for (const [x, z] of [[1.7, 0.75], [1.7, -0.75], [-1.6, 0.8], [-1.6, -0.8]]) {
-        const f = ob.air * 0.6 * (0.65 + 0.35 * Math.sin(now / 23 + x * 9 + z * 5 + c.i)) * (c.short ? 0.35 : 1);
-        F.jet.setMatrixAt(jt++, M4.compose(va.set(x * S, 0.12 * S, z * S), Q.identity(), vb.set(1, f, 1)).premultiply(base));
+      if (ob.pack) {
+        // it leaves the back of one machine and drops into the back of the other
+        const from = ob.items.find((q) => q.m === ob.pack.from), to = ob.items.find((q) => q.m === ob.pack.to);
+        const seatOf = (q, v) => v.set(-1.1 * S, (q.kind === PLANE ? 0.3 : 1.05) * S, 0).applyQuaternion(q.group.quaternion).add(q.group.position);
+        seatOf(from, va); seatOf(to, vb); const t = ob.pack.t, e = t * t * (3 - 2 * t);
+        va.lerp(vb, e); va.y += (ob.pack.air ? 0 : 4.5) * 4 * t * (1 - t);
+        M4.compose(va, Q.copy(to.group.quaternion), ONE); F.pack.setMatrixAt(n, M4); F.halo.setMatrixAt(n++, M4);
       }
     }
-    F.spine.count = sp; F.skirt.count = sk; F.jet.count = jt; F.hover.count = F.fan.count = n;
-    for (const im of Object.values(F)) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
-    const nm = this.waterMat.normalMap; nm.offset.x += dt * 0.006; nm.offset.y += dt * 0.004; void T;
+    if (this.machines) {
+      for (const s of this.paddock?.spares || []) lists[CAR].push({ id: 'spare-' + s.team.id, group: s.mesh, ...look(s.team) });
+      if (this.scCar.visible) lists[CAR].push({ id: 'sc', group: this.scCar, c1: '#dfe4ea', c2: '#ff8a1f', finish: 'gloss' });
+      this.machines.forEach((f, k) => f.update(lists[k], camera, dt * (opts.speed || 1)));
+    }
+    F.wake.count = w; F.pack.count = F.halo.count = n;
+    for (const im of Object.values(F)) im.instanceMatrix.needsUpdate = true;
+    // the rings round your cars lie on the road; in the air there is none
+    const flying = (id) => { const q = this.carObjs.get(id); return q && (q.kind === PLANE || this.T.gap[Math.floor(((q.d % this.T.N) + this.T.N) % this.T.N) || 0]); };
+    if (flying(sel)) this.ring.visible = this.halo.visible = false;
+    mine.filter((id) => id !== sel).forEach((id, k) => { const q = this.mineRings[k]; if (q && flying(id)) q.r.visible = q.h.visible = false; });
+    const nm = this.waterMat.normalMap; nm.offset.x += dt * 0.006; nm.offset.y += dt * 0.004;
   }
-  boxPoint(b, lat = 0) { return super.boxPoint(b, lat); }
-  dispose() { this.env?.dispose(); this.muralTex?.dispose(); super.dispose(); }
+  dispose() { for (const f of this.machines || []) f.dispose(); super.dispose(); }
 }

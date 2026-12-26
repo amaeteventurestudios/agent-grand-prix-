@@ -7,12 +7,19 @@
 //   gap          1 where there is no road (the jump)
 //   hold         1 where the car must hold itself on by suction (steep walls and upside down)
 //   charge       battery gained or spent there, per second
+//   mode         what races there: 0 the car, 1 the boat, 2 the aircraft
+//   deck         1 where there is a road to stand on (the cars also have one under the aircraft, to stop on)
+//   free         1 where nobody crashes, stops or touches (in the air, on the walls, at the docks)
+//   air          how far above the line the aircraft fly
+//   relay        the four handovers of a lap; js/sky/relay.js moves the machines round them
 //   level        which of the eight steps of height this metre belongs to
 //   marks        named places on the lap, for cameras, scenery and the coach
 // No Three.js here, so Node can test it.
 import { clamp } from '../rng.js';
 import { SKY, SKY_LAYOUT } from './venue.js';
 
+export const WATER_Y = -8.1;                 // the river, seen from the start line
+const HOME = 760;                             // metres of straight before the line
 const FT = 0.3048, D = Math.PI / 180, G = 9.81;
 const VMAX = 86, A_LAT = 33, BRAKE = 40;   // as in js/track.js
 export const JUMP = { ramp: 70, rise: 6, gap: 272, fall: 6.4, land: 95, level: 70, speed: 112 };
@@ -21,9 +28,15 @@ export const JUMP = { ramp: 70, rise: 6, gap: 272, fall: 6.4, land: 95, level: 7
 // 'a' and 'b' are the two straights stretched so that the lap closes.
 function pieces() {
   return [
-    { id: 'start', len: 330 },
+    // the car runs down onto a pier, the boat takes over
+    { id: 'pier1', len: 270, y: -5 },
+    { id: 'splash', len: 90, y: WATER_Y, water: true },
+    { id: 'swing1', deg: 40, r: 230, more: 60, water: true },
+    { id: 'swing2', deg: -80, r: 230, more: 60, water: true },
+    { id: 'swing3', deg: 40, r: 230, more: 130, water: true },
+    { id: 'pier2', len: 270, y: -5 },                               // and hands back to the car
     { id: 'climb', deg: 540, r: 128, to: 20, bank: 24 },            // the spiral up to the top
-    { id: 'top', len: 260 },
+    { id: 'top', len: 200 },
     { id: 'drop', deg: 90, r: 190, to: 10, bank: 24, more: 240 },   // down over the start straight
     { id: 'wall', deg: -90, r: 150, bank: 78 },                     // a corner ridden on the wall
     { id: 'dive', len: 330, to: 5 },
@@ -35,12 +48,13 @@ function pieces() {
     { id: 'rollout', len: 230, roll: [1, 2] },
     { id: 'settle', len: 110 },
     { id: 'jump', jump: true },
-    { id: 'east', deg: -90, r: 170, bank: 26, to: 8, more: 330 },
-    { id: 'south', deg: -90, r: 150, bank: 30, to: 4 },
-    { id: 'tunnel', len: 280 },                                     // the one dark part
+    { id: 'runout', len: 230 },                                     // the cars stop here; the aircraft are gone
+    { id: 'east', deg: -90, r: 170, bank: 58, to: 8, more: 330 },
+    { id: 'south', deg: -90, r: 150, bank: 60, to: 4 },
+    { id: 'canyon', len: 280 },                                     // between the tall buildings
     { id: 'back', len: 'a', to: 2 },
-    { id: 'last', deg: -180, r: 175, to: 1, bank: 20 },
-    { id: 'home', len: 640 },
+    { id: 'last', deg: -180, r: 175, to: 1, bank: 55 },
+    { id: 'home', len: HOME + 290 },
   ];
 }
 
@@ -95,6 +109,7 @@ export function skyTrack(venue = SKY) {
   let y0 = 0; const levelOf = new Uint8Array(n0); let li = 0;
   P.forEach((p, n) => {
     if (p.jump) y0 += jumpDy;
+    else if (p.y !== undefined) { const dy = p.y - y0, e = Math.min(p.i1, p.i0 + 120); for (let i = p.i0; i < e; i++) slope[i] = dy / (e - p.i0); y0 = p.y; }
     else if (p.to) { const e = P[n + (p.span || 1) - 1].i1, dy = Y(p.to) - y0; for (let i = p.i0; i < e; i++) slope[i] = dy / (e - p.i0); y0 = Y(p.to); at = p.to; li++; }
     p.level = at; for (let i = p.i0; i < p.i1; i++) levelOf[i] = Math.min(li, venue.levels.length - 1);
   });
@@ -124,10 +139,10 @@ export function skyTrack(venue = SKY) {
   const cum = new Float64Array(n0 + 1); for (let i = 0; i < n0; i++) cum[i + 1] = cum[i] + Math.hypot(1, sl[i]);
   const total = cum[n0], N = Math.round(total), home = P.find((p) => p.id === 'home');
   // the start line: on the home straight, far enough along it for the whole grid and the pit lane
-  const line0 = home.i0 + 420;
+  const line0 = home.i0 + HOME;
   const F = (n) => new Float32Array(n), T = { N, L: N };
-  for (const k of ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'wx', 'wy', 'wz', 'tx', 'tz', 'roll', 'kr', 'k', 'v', 'ideal', 'charge']) T[k] = F(N);
-  for (const k of ['gap', 'hold', 'level', 'straight', 'dark']) T[k] = new Uint8Array(N);
+  for (const k of ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'wx', 'wy', 'wz', 'tx', 'tz', 'roll', 'kr', 'k', 'v', 'ideal', 'charge', 'air']) T[k] = F(N);
+  for (const k of ['gap', 'hold', 'level', 'straight', 'dark', 'mode', 'deck', 'free']) T[k] = new Uint8Array(N);
   const s0 = cum[line0], sOf = (i) => { const s = (cum[clamp(i, 0, n0)] - s0) / total * N; return ((s % N) + N) % N; };
   const src = new Int32Array(N); let j = 0;
   const lerp = (a, i, f) => a[i] + (a[i + 1] - a[i]) * f, loop = (a, i, f) => a[i % n0] + (a[(i + 1) % n0] - a[i % n0]) * f;
@@ -161,19 +176,42 @@ export function skyTrack(venue = SKY) {
   const marks = {}; for (const p of P) marks[p.id] = [sOf(p.i0), sOf(p.i1)];
   const lip = sOf(jp.i0 + J.ramp), touch = sOf(jp.i0 + J.ramp + J.gap);
   marks.lip = lip; marks.touch = touch;
+  // the handovers: from, to, where the first machine stands, and how far apart they stand
+  const R = T.relay = {
+    out: { s: marks.pier1[0] + 66, a: marks.pier1[0] + 46, b: marks.pier1[1] - 4, from: 0, to: 1 },
+    back: { s: marks.pier2[0] + 14, a: marks.pier2[0] + 4, b: marks.pier2[0] + 210, from: 1, to: 0 },
+    grab: { s: lip + 110, from: 0, to: 2 },
+    land: { s: N - HOME + 24, a: N - HOME + 6, b: N - HOME + 220, from: 2, to: 0 },
+    stop: marks.runout[1] - 24,
+  };
+  const wet0 = marks.pier1[1], wet1 = marks.pier2[0], strip = N - HOME;
+  for (let i = 0; i < N; i++) {
+    T.mode[i] = i >= R.out.s + 90 && i < R.back.s + 90 ? 1 : i >= R.grab.s && i < R.land.s + 90 ? 2 : 0;
+    T.deck[i] = (i >= wet0 && i < wet1) || (i >= lip && i < touch) || (i >= marks.runout[1] && i < strip) ? 0 : 1;
+    // clear of the deck the cars stop on, then down to the line, then low over the landing strip
+    const e = (a, b) => { const t = clamp((i - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    T.air[i] = T.mode[i] === 2 || i > R.grab.s ? 13 * e(R.grab.s, touch) - 10 * e(marks.runout[1], marks.runout[1] + 250) : 0;
+  }
+  const near = (i, d) => i > d.a - 70 && i < d.b + 90;
   for (let i = 0; i < N; i++) {
     const c = src[i];
     T.gap[i] = i >= lip && i < touch ? 1 : 0;
     T.level[i] = levelOf[c];
-    T.dark[i] = i >= marks.tunnel[0] && i < marks.tunnel[1] ? 1 : 0;
+    T.dark[i] = 0;
     const cosUp = T.uy[i];
-    T.hold[i] = !T.gap[i] && cosUp < 0.55 ? 1 : 0;
+    T.hold[i] = !T.gap[i] && T.mode[i] === 0 && cosUp < 0.55 ? 1 : 0;
+    const dock = near(i, R.out) || near(i, R.back) || near(i, R.land);
+    T.free[i] = T.gap[i] || T.hold[i] || T.mode[i] === 2 || dock ? 1 : 0;
     // suction costs battery; the jets in the jump cost some too; running downhill gives it back
-    T.charge[i] = T.gap[i] ? -0.02 : T.hold[i] ? -0.034 : T.fy[i] < -0.05 ? 0.05 : 0;
+    T.charge[i] = T.gap[i] ? -0.02 : T.hold[i] ? -0.034 : dock ? 0.03 : T.mode[i] ? 0 : T.fy[i] < -0.05 ? 0.05 : 0;
   }
 
   const vmax = VMAX * venue.vmax, v = T.v;
-  for (let i = 0; i < N; i++) v[i] = Math.min(vmax, Math.sqrt(A_LAT / Math.max(Math.abs(T.k[i]), 1e-5)));
+  for (let i = 0; i < N; i++) {
+    const m = T.mode[i];
+    v[i] = Math.min(m === 1 ? 66 : m === 2 ? vmax * 1.12 : vmax, Math.sqrt((m === 2 ? 62 : A_LAT) / Math.max(Math.abs(T.k[i]), 1e-5)));
+    for (const d of [R.out, R.back, R.land]) if (i > d.s && i < d.s + 145) v[i] = Math.min(v[i], 34);
+  }
   const accel = (sp) => 13 * (1 - sp / (vmax * 1.05)) + 1.5;
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < N; i++) { const a = (i - 1 + N) % N; v[i] = Math.min(v[i], Math.sqrt(v[a] * v[a] + 2 * accel(v[a]))); }
@@ -183,7 +221,7 @@ export function skyTrack(venue = SKY) {
 
   const raw = F(N); for (let i = 0; i < N; i++) raw[i] = Math.sign(T.k[i]) * clamp(Math.abs(T.k[i]) * 420, 0, 1) * 4.2;
   T.ideal.set(box(box(raw, 40), 40));
-  for (let i = 0; i < N; i++) T.straight[i] = Math.abs(T.k[i]) < 1 / 700 && v[i] > 60 && !T.gap[i] && !T.hold[i] ? 1 : 0;
+  for (let i = 0; i < N; i++) T.straight[i] = Math.abs(T.k[i]) < 1 / 700 && v[i] > 60 && !T.free[i] ? 1 : 0;
 
   let cx = 0, cz = 0, minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
   for (let i = 0; i < N; i++) { cx += T.x[i]; cz += T.z[i]; minX = Math.min(minX, T.x[i]); maxX = Math.max(maxX, T.x[i]); minZ = Math.min(minZ, T.z[i]); maxZ = Math.max(maxZ, T.z[i]); }
@@ -200,6 +238,8 @@ export function skyTrack(venue = SKY) {
   }
   const turnAt = new Int16Array(N).fill(-1);
   apex.forEach((ai, n) => { for (let q = -30; q <= 6; q++) turnAt[(ai + q + N) % N] = n; });
+  // land everywhere but the river; east of the first pier the river comes right in under the lap
+  T.land = (x, z) => Math.max(Math.min(50 - z, x < 300 ? 1e9 : -60 - z), z - 950);
   return Object.assign(T, {
     seed: 0, lapTime, width, half, vmax, apex, turnAt, centroid: [cx, cz], bounds: { minX, maxX, minZ, maxZ }, pit, tries: 1,
     street: false, version: SKY_LAYOUT, style: 'skyway', sky: true, step, marks, vRef: vmax * 1.07, venueId: venue.id,

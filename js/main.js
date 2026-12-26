@@ -83,7 +83,7 @@ new ResizeObserver(resize).observe(stage);
 const G = { race: null, setup: null, kind: null, venue: null, seed: 0, speed: 1, paused: false, acc: 0, sel: null, evIdx: 0, gap: 'interval', attract: true, ended: false, radioN: 0, forecastSaid: new Set(), round: null, day: null };
 let world = null;
 let desk = null;   // the desktop race command center (js/desk.js), made once the page's functions exist
-const team = () => (S.team && !S.team.draft ? S.team : DEFAULT_TEAM);   // a team still being built races as the default one
+const team = () => (S.team && !S.team.draft ? S.team : PRACTICE ? sky.TEAM : DEFAULT_TEAM);   // a team still being built races as the default one
 const mine = () => (G.attract ? [] : ['you-0', 'you-1']);
 
 function loadVenue(venue) {
@@ -4458,7 +4458,6 @@ window.__agp = {
   get race() { return G.race; }, get world() { return world; }, renderer, camera, cams, THREE,
 };
 
-sky?.words();
 { const saved = live.load(); if (!(saved && resumeRace(saved))) attract(); agentCatchUp(); bootDone(); }
 // an account, when the service is running: a guest at first, so nothing is asked of a new player
 accountStart(S).then((fromServer) => {

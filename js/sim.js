@@ -314,7 +314,7 @@ export class Race {
       else if (car.ersMode === 'harvest') { boost = 0.994; car.ers += 0.024 * dt; }
       car.ers = clamp(car.ers + (str ? 0 : 0.013 * dt), 0, 1);
       // the raised track: suction on the walls and upside down drains the battery, downhill fills it. With
-      // nothing left a car still holds on by its magnets, but only by backing off
+      // nothing left a car still holds on, but only by backing off
       let hang = 1;
       if (T.sky && !car.pit) { car.ers = clamp(car.ers + T.charge[i] * dt, 0, 1); if (T.hold[i] && car.ers < 0.02) hang = 0.9; }
       let vt = car.sv[i] * f * boost * hang;
@@ -326,6 +326,7 @@ export class Race {
       if (this.sc && !car.finished) vt = Math.min(vt, this.scLimit(car, i));
       if (T.sky && T.gap[i]) vt = Math.max(vt, car.v);   // in the air nobody brakes
       else if (T.sky && (T.hold[i] || T.gap[(i + 90) % T.N])) vt = Math.max(vt, 40);   // nobody stops upside down or on the ramp
+      else if (T.sky && T.mode[i] === 2) vt = Math.max(vt, Math.min(70, car.sv[i]));
       car._vt = vt;
     }
 
@@ -839,13 +840,13 @@ export class Race {
   jump(car, was, now) {
     if (now && !was) { car.short = car.ers < JUMP_NEEDS; if (!car.short) car.ers -= 0.03; car.tele.jumps = (car.tele.jumps || 0) + 1; }
     else if (was && !now) {
-      if (car.short) { car.mistakeT = 1.3; car.mistakeV = car.v * 0.62; this.emit('mistake', `${car.code} lands the jump short. Not enough battery!`, car); }
+      if (car.short) { car.mistakeT = 1.3; car.mistakeV = car.v * 0.62; this.emit('mistake', `${car.code} fumbles the midair handover. Not enough battery!`, car); }
       car.landT = this.t; car.short = false;
     }
   }
 
   maybeMistake(car, w, i) {
-    if (this.track.sky && (this.track.gap[i] || this.track.hold[i])) return;
+    if (this.track.sky && (this.track.free[i])) return;
     let p = 0.00006;
     if (car.tyre.wear > 0.8) p *= 4;
     if (isDry(car.tyre.c) && w > 0.25) p *= 1 + 14 * (w - 0.2);
@@ -874,7 +875,7 @@ export class Race {
 
   // things break: worn-out tyres puncture, and now and then an engine, battery or gearbox fails
   reliability(car, dt) {
-    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.gap[i] || this.track.hold[i]) return; }
+    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.free[i]) return; }
     const r = this.r;
     if (!car.puncture && car.tyre.wear > 0.98 && r() < 0.05 * dt * (1 + (car.tyre.wear - 0.98) * 40)) {
       car.puncture = true;
@@ -900,7 +901,7 @@ export class Race {
 
   // a touch while overtaking: usually just lost time, sometimes a car is out
   contact(car, o) {
-    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.gap[i] || this.track.hold[i]) return; }
+    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.free[i]) return; }
     const r = this.r;
     const victim = r() < 0.5 ? car : o, other = victim === car ? o : car;
     // a full Grand Prix has many more fights, so fewer touches end in the wall (the same draw either way)

@@ -11,10 +11,11 @@ export function skyStations(T) {
   const out = [], n = Math.floor(T.L / 210);
   for (let k = 0; k < n; k++) {
     const s = k * T.L / n + 60, i = Math.floor(s) % T.N;
-    sampleSky(T, s, 0, o);
+    const fly = T.mode[i] === 2, wet = T.mode[i] === 1;
+    sampleSky(T, s, 0, o, T.air[i]);
     const sd = Math.abs(T.kr[i]) > 0.001 ? -Math.sign(T.kr[i]) : k % 2 ? 1 : -1;
-    const flying = T.gap[i], off = flying ? 34 : 24 + (k % 3) * 5;
-    out.push({ s, pos: new THREE.Vector3(o.x - o.tz * off * sd, Math.max(3, o.y + (flying ? -6 : T.hold[i] ? 1 : 6)), o.z + o.tx * off * sd) });
+    const flying = T.gap[i], off = flying ? 34 : fly ? 11 : wet ? 30 : 24 + (k % 3) * 5;
+    out.push({ s, pos: new THREE.Vector3(o.x - o.tz * off * sd, Math.max(wet ? -3 : 3, o.y + (flying ? -6 : T.hold[i] ? 1 : fly ? 5 : wet ? 4 : 6)), o.z + o.tx * off * sd) });
   }
   return out;
 }
@@ -41,7 +42,7 @@ export function skyCam(cams, dt, sel) {
   if (mode === 'fpv') {
     up.set(0, 1, 0).applyQuaternion(g.quaternion); c.up.copy(up);
     q1.copy(g.quaternion).multiply(e1Q(cams.oYaw, 0));
-    c.position.copy(g.position).add(v1.set(1.35, 1.3, 0).applyQuaternion(g.quaternion));
+    c.position.copy(g.position).add(v1.set(...(ob.eye || [1.35, 1.42]), 0).applyQuaternion(g.quaternion));
     cams.look.copy(c.position).add(v2.set(30, -0.6 + cams.oPitch * 20, 0).applyQuaternion(q1)); c.lookAt(cams.look);
     ease(cams, dt); fovTo(c, phone ? 88 : 76); cams.snap = false; return true;
   }

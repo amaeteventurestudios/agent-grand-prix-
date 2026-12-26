@@ -1337,6 +1337,7 @@ export class World {
         o.snu = clamp(o.snu + o.snv * h, nu - 1.5, nu + 1.5);   // in a jam it trails by no more than this
         d += nu - o.snu;
       } else { o.snu = nu; o.snv = 0; }
+      o.d = d;
       sampleTrack(T, d, lat, tmp);
       const g = o.group;
       g.visible = !(c.dnf && c.cleared) && !this.hideCars?.has(c.id); // marshals have taken it away
