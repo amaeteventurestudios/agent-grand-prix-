@@ -1,0 +1,139 @@
+part,group,material,length_mm,width_mm,height_mm,centre_x_mm,centre_y_mm,centre_z_mm
+Battery bus 0,Mechanical,Red anodised,120.0,400.0,8.0,-1250.0,0.0,860.0
+Battery bus 1,Mechanical,Red anodised,120.0,400.0,8.0,-1400.0,0.0,860.0
+Battery bus 2,Mechanical,Red anodised,120.0,400.0,8.0,-1550.0,0.0,860.0
+Battery bus 3,Mechanical,Red anodised,120.0,400.0,8.0,-1700.0,0.0,860.0
+Battery bus 4,Mechanical,Red anodised,120.0,400.0,8.0,-1850.0,0.0,860.0
+Battery bus 5,Mechanical,Red anodised,120.0,400.0,8.0,-2000.0,0.0,860.0
+Battery module 0,Mechanical,Black satin,140.0,540.0,75.0,-1250.0,0.0,817.5
+Battery module 1,Mechanical,Black satin,140.0,540.0,75.0,-1400.0,0.0,817.5
+Battery module 2,Mechanical,Black satin,140.0,540.0,75.0,-1550.0,0.0,817.5
+Battery module 3,Mechanical,Black satin,140.0,540.0,75.0,-1700.0,0.0,817.5
+Battery module 4,Mechanical,Black satin,140.0,540.0,75.0,-1850.0,0.0,817.5
+Battery module 5,Mechanical,Black satin,140.0,540.0,75.0,-2000.0,0.0,817.5
+Battery pack,Mechanical,Dark metal,1080.0,660.0,230.0,-1660.0,0.0,665.0
+Belt buckle,Interior,Steel,70.1,60.0,58.5,-358.5,0.0,710.0
+Bow deck,Shell,Burgundy satin,4800.4,1076.8,468.4,1399.8,0.0,865.5
+Bow fasteners,Details,Steel,4164.8,1054.6,373.2,1275.0,0.0,868.4
+Bow intake,Details,Black,883.1,1913.2,124.6,1302.0,0.0,942.1
+Bow intake lip,Details,Black satin,98.8,1704.0,13.0,1680.0,0.0,911.5
+Canopy centre rib,Canopy,Black satin,651.0,20.0,40.7,-674.6,0.0,1520.9
+Canopy glass,Canopy,Glass,2360.0,890.3,545.3,180.0,0.0,1240.1
+Canopy hoop,Canopy,Black satin,38.0,914.0,445.7,-1000.0,0.0,1328.0
+Canopy nose cowl,Canopy,Black satin,298.9,338.7,39.0,1449.5,0.0,972.1
+Canopy sill,Canopy,Black satin,2407.5,941.5,159.2,202.4,0.0,1043.3
+Cockpit bulkhead,Interior,Black satin,20.0,880.0,988.8,-990.0,0.0,964.7
+Cockpit tub,Interior,Black satin,2079.7,861.9,616.4,59.9,0.0,781.5
+Coolant hose,Mechanical,Hose,628.2,653.9,107.0,-2652.8,0.0,830.9
+Dash,Interior,Black satin,133.8,746.3,207.8,232.9,0.0,1047.5
+Dash face,Interior,Carbon,67.7,380.0,124.8,227.0,0.0,1047.4
+Deck shut lines,Details,Black,1802.6,744.6,261.0,2200.8,0.0,808.5
+Drive leg,Drive,Black satin,557.4,166.5,435.1,-3020.0,0.0,549.2
+Drive motor,Mechanical,Dark metal,360.0,290.0,290.0,-2900.0,0.0,720.0
+Drive pod,Drive,Black satin,760.0,144.0,144.0,-3120.0,0.0,345.0
+Drive shaft,Mechanical,Steel,62.8,44.0,362.4,-3110.0,0.0,540.0
+Fin cap,Fins,Burgundy satin,459.3,1407.2,42.7,-3689.6,0.0,1776.5
+Fin foot,Fins,Burgundy satin,1241.6,1231.6,74.8,-3075.4,0.0,1112.6
+Fin leading edge,Fins,Burgundy satin,1197.4,1389.0,703.3,-2983.0,0.0,1442.0
+Flank inlay,Details,Carbon,1819.9,2278.6,125.8,-2174.9,0.0,957.8
+Foil box,Mechanical,Carbon,1300.0,1900.0,80.0,800.0,0.0,760.0
+Foil cuff left,Foils,Carbon,1661.1,584.2,299.7,800.0,1217.3,890.7
+Foil cuff right,Foils,Carbon,1661.1,584.2,299.7,800.0,-1217.3,890.7
+Foil ram,Mechanical,Steel,542.7,1084.2,224.6,1560.0,0.0,610.0
+Foil ram body,Mechanical,Dark metal,273.6,866.5,148.9,1700.0,0.0,561.0
+Frame -1.05,Mechanical,Carbon,24.0,1198.8,600.0,-1050.0,0.0,630.0
+Frame -2.25,Mechanical,Carbon,24.0,998.7,460.0,-2250.0,0.0,750.0
+Frame 0.95,Mechanical,Carbon,24.0,1238.7,560.0,950.0,0.0,520.0
+Frame 1.75,Mechanical,Carbon,24.0,1038.5,410.0,1750.0,0.0,535.0
+Headrest,Interior,Seat,60.0,179.4,110.0,-788.0,0.0,1270.0
+Hull,Hull,Carbon,7220.6,2290.1,779.4,190.3,0.0,531.1
+Hull fasteners,Details,Steel,4266.1,2368.0,551.2,-775.0,0.0,645.8
+Hull plate lines,Details,Black,4852.5,1720.8,480.8,-673.9,0.0,518.6
+Inverter,Mechanical,Steel,320.0,340.0,160.0,-2460.0,0.0,820.0
+Inverter fin 0,Mechanical,Steel,280.0,5.0,30.0,-2460.0,-147.5,915.0
+Inverter fin 1,Mechanical,Steel,280.0,5.0,30.0,-2460.0,-117.5,915.0
+Inverter fin 10,Mechanical,Steel,280.0,5.0,30.0,-2460.0,152.5,915.0
+Inverter fin 2,Mechanical,Steel,280.0,5.0,30.0,-2460.0,-87.5,915.0
+Inverter fin 3,Mechanical,Steel,280.0,5.0,30.0,-2460.0,-57.5,915.0
+Inverter fin 4,Mechanical,Steel,280.0,5.0,30.0,-2460.0,-27.5,915.0
+Inverter fin 5,Mechanical,Steel,280.0,5.0,30.0,-2460.0,2.5,915.0
+Inverter fin 6,Mechanical,Steel,280.0,5.0,30.0,-2460.0,32.5,915.0
+Inverter fin 7,Mechanical,Steel,280.0,5.0,30.0,-2460.0,62.5,915.0
+Inverter fin 8,Mechanical,Steel,280.0,5.0,30.0,-2460.0,92.5,915.0
+Inverter fin 9,Mechanical,Steel,280.0,5.0,30.0,-2460.0,122.5,915.0
+J foil left,Foils,Carbon,1747.8,1696.8,1033.5,746.6,1459.8,519.5
+J foil right,Foils,Carbon,1747.8,1696.8,1033.5,746.6,-1459.8,519.5
+Lamp 0,Details,Lamp,98.9,1607.2,33.7,3050.0,0.0,659.5
+Lamp 1,Details,Lamp,98.9,1666.8,34.7,2942.0,0.0,667.3
+Lamp 2,Details,Lamp,98.9,1726.4,35.7,2834.0,0.0,675.1
+Lamp 3,Details,Lamp,98.9,1783.1,37.4,2726.0,0.0,683.3
+Lamp 4,Details,Lamp,98.9,1834.8,39.5,2618.0,0.0,692.7
+Lamp 5,Details,Lamp,98.9,1886.3,40.5,2510.0,0.0,702.6
+Lamp 6,Details,Lamp,98.9,1937.9,41.5,2402.0,0.0,712.5
+Lamp 7,Details,Lamp,98.9,1989.5,42.5,2294.0,0.0,722.4
+Lamp slot,Details,Black,1881.0,2312.4,246.0,2340.1,0.0,759.0
+Lap belt,Interior,Red anodised,90.0,504.2,57.4,-361.5,0.0,719.9
+Leg collar 0,Drive,Dark metal,290.0,109.3,12.0,-3125.0,0.0,435.0
+Leg collar 1,Drive,Dark metal,300.0,109.3,12.0,-3120.0,0.0,460.0
+Leg collar 2,Drive,Dark metal,310.0,109.4,12.0,-3115.0,0.0,485.0
+Leg fairing,Hull,Dark metal,489.9,368.0,357.2,-3550.2,-0.0,720.6
+Leg mount,Drive,Black satin,780.0,338.5,70.0,-2990.0,0.0,540.0
+Main display,Interior,Screen,47.4,269.5,88.8,209.5,0.0,1054.5
+Motor rib 0,Mechanical,Steel,12.0,310.0,310.0,-2790.0,0.0,720.0
+Motor rib 1,Mechanical,Steel,12.0,310.0,310.0,-2832.0,0.0,720.0
+Motor rib 2,Mechanical,Steel,12.0,310.0,310.0,-2874.0,0.0,720.0
+Motor rib 3,Mechanical,Steel,12.0,310.0,310.0,-2916.0,0.0,720.0
+Motor rib 4,Mechanical,Steel,12.0,310.0,310.0,-2958.0,0.0,720.0
+Pedal 0,Interior,Steel,77.8,64.0,150.0,660.0,85.0,680.0
+Pedal 1,Interior,Steel,77.8,90.0,150.0,660.0,-85.0,680.0
+Pedal arm 0,Interior,Dark metal,104.5,20.0,113.0,735.0,85.0,635.0
+Pedal arm 1,Interior,Dark metal,104.5,20.0,113.0,735.0,-85.0,635.0
+Pod ring,Drive,Steel,70.0,154.0,154.0,-3255.0,0.0,345.0
+Pontoon,Shell,Burgundy satin,7080.0,2497.1,509.9,-260.0,0.0,851.0
+Pontoon fasteners,Details,Steel,6354.9,2030.8,322.5,-570.0,0.0,931.6
+Pontoon shut lines,Details,Black,4122.4,2449.2,257.4,-358.9,0.0,976.5
+Pontoon side lines,Details,Black,2924.4,2498.5,332.2,260.1,0.0,825.2
+Power cable,Mechanical,Red anodised,548.7,227.7,72.5,-2470.2,0.0,677.2
+Propeller blades,Drive,Steel,43.9,221.5,218.0,-3540.0,-3.1,351.1
+Propeller hub,Drive,Dark metal,97.2,66.2,66.2,-3559.8,0.0,345.0
+Quarter panel,Hull,Carbon,1200.0,1920.0,182.0,-3200.0,0.0,836.0
+Roof scoop,Shell,Burgundy satin,630.0,296.7,255.6,-1235.0,0.0,1460.2
+Scoop mouth,Shell,Black,5.0,218.5,43.0,-916.5,0.0,1551.5
+Scoop vane 0,Shell,Carbon,9.0,6.0,37.0,-909.5,-90.0,1553.5
+Scoop vane 1,Shell,Carbon,9.0,6.0,37.0,-909.5,-45.0,1553.5
+Scoop vane 2,Shell,Carbon,9.0,6.0,37.0,-909.5,0.0,1553.5
+Scoop vane 3,Shell,Carbon,9.0,6.0,37.0,-909.5,45.0,1553.5
+Scoop vane 4,Shell,Carbon,9.0,6.0,37.0,-909.5,90.0,1553.5
+Seat pad,Interior,Seat,678.4,437.4,567.8,-427.2,0.0,889.0
+Seat shell,Interior,Carbon,949.3,535.6,734.6,-354.7,0.0,950.4
+Shoulder belt,Interior,Red anodised,401.6,218.6,499.2,-560.9,0.0,949.2
+Shoulder port,Details,Black,428.5,1769.4,16.3,-1725.3,0.0,1090.4
+Side display,Interior,Screen,58.4,630.0,103.7,185.5,0.0,1022.4
+Side fasteners,Details,Steel,4414.7,2416.7,239.7,-1000.0,0.0,812.7
+Side intake,Details,Black,1500.3,1678.3,89.4,-139.7,0.0,1030.7
+Side intake vane,Details,Carbon,1140.0,1572.0,121.0,-150.2,0.0,1000.8
+Spine cover,Shell,Burgundy satin,2801.6,1093.4,440.8,-2399.1,0.0,1290.6
+Spine fasteners,Details,Steel,2015.3,614.9,219.7,-2699.9,0.0,1202.7
+Spine intake,Details,Black,980.5,819.9,155.2,-1799.7,0.0,1226.0
+Spine shut lines,Details,Black,1184.2,841.7,212.7,-2210.1,0.0,1231.4
+Steering column,Interior,Dark metal,223.7,34.0,108.4,119.3,0.0,941.6
+Stern grille inner,Details,Black,500.0,718.9,47.8,-3370.1,0.0,1117.3
+Stern grille outer,Details,Black,386.7,1677.9,67.7,-3515.2,0.0,1066.9
+Stern slat 0,Details,Carbon,20.0,660.0,42.0,-3280.0,0.0,1129.0
+Stern slat 1,Details,Carbon,20.0,660.0,39.0,-3380.0,0.0,1115.5
+Stern slat 2,Details,Carbon,20.0,660.0,36.0,-3480.0,0.0,1102.0
+Stern slat 3,Details,Carbon,20.0,660.0,33.0,-3580.0,0.0,1088.5
+Stern wing,Drive,Carbon,269.7,1055.0,39.2,-3050.0,0.0,342.0
+Tail fin,Fins,Carbon,1274.7,1399.8,704.6,-3260.5,0.0,1427.4
+Transom,Hull,Carbon,418.4,1636.8,513.9,-3580.8,0.0,817.9
+Transom post,Shell,Burgundy satin,302.7,1697.9,193.6,-3653.2,0.0,888.2
+Valley floor,Hull,Carbon,4000.4,1533.0,337.3,999.8,0.0,775.5
+Yoke button 0,Interior,Red anodised,14.9,16.0,18.5,-7.3,-75.0,1008.9
+Yoke button 1,Interior,Red anodised,14.9,16.0,18.5,-7.3,75.0,1008.9
+Yoke button 2,Interior,Steel,14.9,16.0,18.5,-19.2,-75.0,976.0
+Yoke button 3,Interior,Steel,14.9,16.0,18.5,-19.2,75.0,976.0
+Yoke button 4,Interior,Steel,14.9,16.0,18.5,-26.1,-30.0,957.2
+Yoke button 5,Interior,Steel,14.9,16.0,18.5,-26.1,30.0,957.2
+Yoke hub,Interior,Carbon,56.6,208.0,100.8,-0.8,0.0,980.0
+Yoke rim,Interior,Seat,78.5,313.9,164.4,-3.9,0.0,973.8
+Yoke screen,Interior,Screen,17.8,90.0,43.2,-7.3,0.0,999.4

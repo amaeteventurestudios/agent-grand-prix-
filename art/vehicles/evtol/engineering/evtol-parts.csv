@@ -1,0 +1,186 @@
+part,group,material,length_mm,width_mm,height_mm,centre_x_mm,centre_y_mm,centre_z_mm
+Arm bolts,Arms,Steel,259.1,1402.0,11.6,-1340.0,0.0,1509.2
+Battery bus 0,Mechanical,Copper,78.3,560.0,10.4,100.1,0.0,912.4
+Battery bus 1,Mechanical,Copper,78.3,560.0,12.0,215.8,0.0,911.4
+Battery bus 2,Mechanical,Copper,78.3,560.0,12.0,331.5,0.0,908.8
+Battery bus 3,Mechanical,Copper,78.3,560.0,11.9,447.2,0.0,906.2
+Battery bus 4,Mechanical,Copper,78.3,560.0,11.8,562.9,0.0,903.6
+Battery bus 5,Mechanical,Copper,78.3,560.0,11.8,678.6,0.0,901.0
+Battery module 0,Mechanical,Black satin,95.7,800.0,81.2,100.0,0.0,865.4
+Battery module 1,Mechanical,Black satin,95.7,800.0,82.7,215.8,0.0,864.6
+Battery module 2,Mechanical,Black satin,95.7,800.0,82.3,331.5,0.0,862.4
+Battery module 3,Mechanical,Black satin,95.7,800.0,81.8,447.2,0.0,860.0
+Battery module 4,Mechanical,Black satin,95.7,800.0,81.3,562.9,0.0,857.7
+Battery module 5,Mechanical,Black satin,95.7,800.0,80.8,678.6,0.0,855.4
+Battery pack,Mechanical,Dark metal,730.8,1000.0,484.8,382.8,0.0,582.4
+Bay frame,Mechanical,Carbon,121.8,1000.0,40.0,983.1,0.0,350.0
+Belly fasteners,Details,Steel,1516.4,575.9,199.0,50.1,0.0,315.1
+Belly shut lines,Details,Black,1607.2,800.0,209.0,51.2,0.0,319.8
+Belly vent,Details,Black,482.9,795.5,18.5,589.4,0.0,225.6
+Belt buckle,Interior,Steel,70.1,60.0,58.5,-958.5,0.0,1230.0
+Body shell,Shell,Burgundy satin,4813.3,1524.3,1471.2,307.1,0.0,947.3
+Canopy frame,Canopy,Black satin,1500.7,857.9,203.4,-770.7,0.0,1612.3
+Canopy glass,Canopy,Glass,1460.4,830.0,517.7,-790.2,0.0,1781.8
+Canopy hoop,Canopy,Black satin,30.0,858.1,380.2,-1520.0,0.0,1884.8
+Canopy surround,Shell,Burgundy satin,1722.9,854.3,216.1,-687.7,0.0,1588.9
+Cockpit bulkhead,Interior,Black satin,12.0,900.0,1079.9,-1506.0,0.0,1504.2
+Cockpit tub,Interior,Black satin,1636.8,855.6,703.9,-661.9,-0.0,1307.6
+Coil core,Mechanical,Dark metal,37.3,914.0,429.9,970.1,0.0,584.9
+Coil stack,Mechanical,Copper,59.2,938.0,381.6,970.1,0.0,584.8
+Coolant hose,Mechanical,Hose,824.5,646.8,139.6,1294.9,0.0,450.5
+Cover shut lines,Details,Black,23.8,801.5,189.9,-1710.4,0.0,1838.1
+Dash,Interior,Black satin,133.8,746.3,207.8,-367.1,-0.0,1567.5
+Dash face,Interior,Carbon,67.7,380.0,124.8,-373.0,0.0,1567.4
+Frame -0.05,Mechanical,Carbon,20.0,1159.7,644.0,-50.0,0.0,642.0
+Frame -1.02,Mechanical,Carbon,20.0,1099.6,533.6,-1020.0,0.0,790.0
+Frame 0.88,Mechanical,Carbon,17.4,739.9,803.9,765.6,0.0,681.9
+Grille back,Details,Black,539.7,724.5,382.8,-1581.6,0.0,1039.4
+Grille bar 0,Details,Steel,542.7,68.0,359.6,-1645.8,0.0,1039.4
+Grille bar 1,Details,Steel,542.7,174.0,359.6,-1645.8,0.0,1039.4
+Grille bar 2,Details,Steel,542.7,280.0,359.6,-1645.8,0.0,1039.4
+Grille bar 3,Details,Steel,542.7,386.0,359.6,-1645.8,0.0,1039.4
+Grille bar 4,Details,Steel,542.7,492.0,359.6,-1645.8,0.0,1039.4
+Grille bar 5,Details,Steel,542.7,598.0,359.6,-1645.8,0.0,1039.4
+Headrest,Interior,Seat,60.0,179.4,110.0,-1388.0,0.0,1790.0
+Inverter 0,Mechanical,Steel,300.0,680.0,185.6,-830.0,0.0,708.8
+Inverter 1,Mechanical,Steel,300.0,680.0,185.6,-470.0,0.0,708.8
+Lamp,Details,Lamp,266.2,1128.4,77.1,797.0,0.0,655.0
+Lamp frame,Details,Burgundy satin,411.6,1159.2,191.0,783.2,0.0,658.0
+Lap belt,Interior,Red anodised,90.0,504.2,57.4,-961.5,0.0,1239.9
+Lower rail liner,Frame,Carbon,2511.4,1109.5,136.8,1453.4,0.0,386.1
+Lower wing,Wings,Carbon,1012.9,4999.5,335.9,-1285.4,0.0,767.9
+Lower wing root,Wings,Burgundy satin,478.2,2122.4,379.1,-745.2,0.0,947.4
+Lower wing tip,Wings,Burgundy satin,388.9,5299.5,363.8,-1775.0,0.0,891.5
+Lower wing tip strip,Wings,Tail lamp,120.0,5261.1,284.9,-1916.0,0.0,897.6
+Main display,Interior,Screen,47.4,269.5,88.8,-390.5,0.0,1574.5
+Mast,Details,Black satin,58.0,48.0,286.7,-1625.0,0.0,2142.5
+Mast cap,Details,Steel,48.0,48.0,19.1,-1630.0,0.0,2149.6
+Mast disc,Details,Black satin,230.0,230.0,29.4,-1630.0,0.0,2127.7
+Motor can left lower,Rotor left,Steel,345.6,345.6,74.0,-1350.0,1700.0,1365.7
+Motor can left upper,Rotor left,Steel,345.6,345.6,74.0,-1350.0,1700.0,1594.7
+Motor can nose lower,Rotor nose,Steel,345.6,345.6,74.0,1827.0,0.0,591.8
+Motor can nose upper,Rotor nose,Steel,345.6,345.6,74.0,1827.0,0.0,745.8
+Motor can right lower,Rotor right,Steel,345.6,345.6,74.0,-1350.0,-1700.0,1365.7
+Motor can right upper,Rotor right,Steel,345.6,345.6,74.0,-1350.0,-1700.0,1594.7
+Motor cap left lower,Rotor left,Dark metal,76.8,76.8,26.0,-1350.0,1700.0,1178.2
+Motor cap left upper,Rotor left,Dark metal,76.8,76.8,26.0,-1350.0,1700.0,1782.2
+Motor cap nose lower,Rotor nose,Dark metal,76.8,76.8,26.0,1827.0,0.0,441.8
+Motor cap nose upper,Rotor nose,Dark metal,76.8,76.8,26.0,1827.0,0.0,895.8
+Motor cap right lower,Rotor right,Dark metal,76.8,76.8,26.0,-1350.0,-1700.0,1178.2
+Motor cap right upper,Rotor right,Dark metal,76.8,76.8,26.0,-1350.0,-1700.0,1782.2
+Motor core left,Rotor left,Black satin,240.0,240.0,430.0,-1350.0,1700.0,1480.2
+Motor core nose,Rotor nose,Black satin,240.0,240.0,280.0,1827.0,0.0,668.8
+Motor core right,Rotor right,Black satin,240.0,240.0,430.0,-1350.0,-1700.0,1480.2
+Motor flange left lower,Rotor left,Steel,300.8,300.8,32.0,-1350.0,1700.0,1205.2
+Motor flange left upper,Rotor left,Steel,300.8,300.8,32.0,-1350.0,1700.0,1755.2
+Motor flange nose lower,Rotor nose,Steel,300.8,300.8,32.0,1827.0,0.0,468.8
+Motor flange nose upper,Rotor nose,Steel,300.8,300.8,32.0,1827.0,0.0,868.8
+Motor flange right lower,Rotor right,Steel,300.8,300.8,32.0,-1350.0,-1700.0,1205.2
+Motor flange right upper,Rotor right,Steel,300.8,300.8,32.0,-1350.0,-1700.0,1755.2
+Motor joint left,Rotor left,Dark metal,358.4,358.4,124.0,-1350.0,1700.0,1480.2
+Motor joint nose,Rotor nose,Dark metal,358.4,358.4,124.0,1827.0,0.0,668.8
+Motor joint right,Rotor right,Dark metal,358.4,358.4,124.0,-1350.0,-1700.0,1480.2
+Motor ribs left,Rotor left,Black satin,354.0,342.9,258.5,-1350.0,1700.0,1480.2
+Motor ribs nose,Rotor nose,Black satin,354.0,342.9,176.0,1827.0,0.0,668.8
+Motor ribs right,Rotor right,Black satin,354.0,342.9,258.5,-1350.0,-1700.0,1480.2
+Motor windings left lower,Rotor left,Copper,294.4,294.4,22.0,-1350.0,1700.0,1316.7
+Motor windings left upper,Rotor left,Copper,294.4,294.4,22.0,-1350.0,1700.0,1643.7
+Motor windings nose lower,Rotor nose,Copper,294.4,294.4,22.0,1827.0,0.0,542.8
+Motor windings nose upper,Rotor nose,Copper,294.4,294.4,22.0,1827.0,0.0,794.8
+Motor windings right lower,Rotor right,Copper,294.4,294.4,22.0,-1350.0,-1700.0,1316.7
+Motor windings right upper,Rotor right,Copper,294.4,294.4,22.0,-1350.0,-1700.0,1643.7
+Nose cradle,Arms,Carbon,730.6,548.4,89.6,1389.5,0.0,347.5
+Nose cradle front,Arms,Carbon,759.6,264.1,79.5,2283.8,0.0,350.0
+Nose cradle top,Arms,Carbon,788.3,258.8,474.4,1340.3,0.0,892.4
+Nose leg,Shell,Burgundy satin,251.4,400.5,439.5,2749.7,0.0,502.3
+Nose motor foot,Arms,Black satin,170.0,170.0,37.4,2100.0,0.0,383.7
+Nose panel,Shell,Carbon,731.9,630.8,255.9,547.0,0.0,1362.4
+Nose panel fasteners,Details,Steel,650.5,495.3,217.5,552.3,0.0,1360.8
+Nose wing bridge,Wings,Burgundy satin,173.6,470.0,25.0,2714.2,0.0,312.5
+Nose wing front,Wings,Carbon,223.1,2303.4,132.9,2723.6,0.0,248.5
+Nose wing rear,Wings,Carbon,115.9,2290.0,174.4,2451.3,0.0,334.5
+Nose wing tip,Wings,Burgundy satin,432.9,2388.5,374.9,2548.5,0.0,363.0
+Panel fasteners,Details,Steel,781.8,1243.6,676.4,591.6,0.0,852.4
+Panel slot 0,Details,Black,157.6,1213.7,236.4,498.4,0.0,933.2
+Panel slot 1,Details,Black,157.5,1181.7,229.5,598.5,0.0,894.0
+Panel slot 2,Details,Black,157.5,1142.4,222.7,698.5,0.0,855.2
+Pedal 0,Interior,Steel,77.8,64.0,150.0,60.0,85.0,1200.0
+Pedal 1,Interior,Steel,77.8,90.0,150.0,60.0,-85.0,1200.0
+Pedal arm 0,Interior,Dark metal,104.5,20.0,113.0,135.0,85.0,1155.0
+Pedal arm 1,Interior,Dark metal,104.5,20.0,113.0,135.0,-85.0,1155.0
+Phase cable left,Rotor left,Cable orange,77.9,622.6,87.9,-1320.0,1390.4,1495.2
+Phase cable nose,Mechanical,Cable orange,541.6,122.3,89.3,1319.7,47.8,699.1
+Phase cable right,Rotor right,Cable orange,77.9,622.6,87.9,-1320.0,-1390.4,1495.2
+Power cable,Mechanical,Cable orange,840.3,384.8,156.4,1304.0,0.0,565.7
+Prop left lower blades,Rotor left,Carbon,1576.0,742.7,40.9,-1350.0,1700.0,1245.6
+Prop left lower hub,Rotor left,Dark metal,230.4,230.4,46.0,-1350.0,1700.0,1244.2
+Prop left lower root 0,Rotor left,Black satin,129.1,92.7,46.8,-1222.1,1756.9,1245.2
+Prop left lower root 1,Rotor left,Black satin,129.1,92.7,46.8,-1477.9,1643.1,1245.2
+Prop left lower tips,Rotor left,Red anodised,1691.9,773.0,6.8,-1350.0,1700.0,1246.0
+Prop left upper blades,Rotor left,Carbon,1671.7,446.7,42.5,-1350.0,1700.0,1715.6
+Prop left upper hub,Rotor left,Dark metal,230.4,230.4,46.0,-1350.0,1700.0,1714.2
+Prop left upper root 0,Rotor left,Black satin,128.0,75.6,46.8,-1214.2,1733.9,1715.2
+Prop left upper root 1,Rotor left,Black satin,128.0,75.6,46.8,-1485.8,1666.1,1715.2
+Prop left upper tips,Rotor left,Red anodised,1791.9,471.2,6.9,-1350.0,1700.0,1715.7
+Prop nose lower blades,Rotor nose,Carbon,188.3,1590.2,41.6,1827.0,0.0,509.2
+Prop nose lower hub,Rotor nose,Dark metal,230.4,230.4,46.0,1827.0,0.0,507.8
+Prop nose lower root 0,Rotor nose,Black satin,52.2,121.6,46.8,1822.1,139.9,508.8
+Prop nose lower root 1,Rotor nose,Black satin,52.2,121.6,46.8,1831.9,-139.9,508.8
+Prop nose lower tips,Rotor nose,Red anodised,108.7,1719.9,6.9,1827.0,0.0,509.6
+Prop nose upper blades,Rotor nose,Carbon,286.5,1579.3,43.1,1827.0,0.0,829.2
+Prop nose upper hub,Rotor nose,Dark metal,230.4,230.4,46.0,1827.0,0.0,827.8
+Prop nose upper root 0,Rotor nose,Black satin,64.2,125.5,46.8,1846.5,138.6,828.8
+Prop nose upper root 1,Rotor nose,Black satin,64.2,125.5,46.8,1807.5,-138.6,828.8
+Prop nose upper tips,Rotor nose,Red anodised,274.0,1707.0,7.1,1827.0,0.0,829.3
+Prop right lower blades,Rotor right,Carbon,1576.0,742.7,40.9,-1350.0,-1700.0,1245.6
+Prop right lower hub,Rotor right,Dark metal,230.4,230.4,46.0,-1350.0,-1700.0,1244.2
+Prop right lower root 0,Rotor right,Black satin,129.1,92.7,46.8,-1222.1,-1756.9,1245.2
+Prop right lower root 1,Rotor right,Black satin,129.1,92.7,46.8,-1477.9,-1643.1,1245.2
+Prop right lower tips,Rotor right,Red anodised,1691.9,773.0,6.8,-1350.0,-1700.0,1246.0
+Prop right upper blades,Rotor right,Carbon,1671.7,446.7,42.5,-1350.0,-1700.0,1715.6
+Prop right upper hub,Rotor right,Dark metal,230.4,230.4,46.0,-1350.0,-1700.0,1714.2
+Prop right upper root 0,Rotor right,Black satin,128.0,75.6,46.8,-1214.2,-1733.9,1715.2
+Prop right upper root 1,Rotor right,Black satin,128.0,75.6,46.8,-1485.8,-1666.1,1715.2
+Prop right upper tips,Rotor right,Red anodised,1791.9,471.2,6.9,-1350.0,-1700.0,1715.7
+Radiator,Mechanical,Black,69.6,800.0,809.3,843.9,0.0,744.7
+Radiator cross fins,Mechanical,Copper,17.4,780.0,432.6,917.8,0.0,593.8
+Radiator fins,Mechanical,Dark metal,47.9,786.0,797.0,900.4,0.0,748.5
+Rail fasteners,Details,Steel,3976.9,1094.3,796.0,280.9,0.0,1230.1
+Rear cover,Cover,Burgundy satin,612.3,1027.6,569.4,-1822.9,-0.0,1757.4
+Rear window,Details,Dark glass,421.1,632.4,322.3,-1781.3,0.0,1853.9
+Rotor arm,Arms,Carbon,179.7,3085.9,189.5,-1330.1,0.0,1447.8
+Rotor arm brace,Arms,Carbon,418.1,3076.8,168.9,-1084.6,0.0,1381.6
+Rotor arm plate,Arms,Dark metal,320.0,1720.0,16.2,-1340.0,0.0,1496.4
+Rotor post,Arms,Black satin,80.0,3480.0,475.6,-1350.0,0.0,929.2
+Seat pad,Interior,Seat,678.4,437.4,567.8,-1027.2,0.0,1409.0
+Seat shell,Interior,Carbon,949.3,535.6,734.6,-954.7,0.0,1470.4
+Shoulder belt,Interior,Red anodised,401.6,218.6,499.2,-1160.9,0.0,1469.2
+Side display,Interior,Screen,58.4,630.0,103.7,-414.5,0.0,1542.4
+Side fasteners,Details,Steel,3316.0,1499.6,808.4,350.6,0.0,706.8
+Side panel,Shell,Carbon,1380.9,1389.3,900.0,370.3,0.0,890.1
+Side shut lines,Details,Black,1339.4,1513.8,1053.8,-582.4,0.0,994.7
+Skid clamp front,Skids,Dark metal,130.5,1970.0,48.0,261.0,0.0,54.0
+Skid clamp rear,Skids,Dark metal,150.0,2024.0,48.0,-1060.0,0.0,54.0
+Skid foot,Skids,Rubber,110.0,2034.1,72.0,-1430.0,0.0,62.0
+Skid leg front,Skids,Black satin,289.8,1923.1,354.9,144.2,0.0,197.4
+Skid leg rear,Skids,Black satin,440.2,1980.0,466.8,-871.2,0.0,253.0
+Skid pin front,Skids,Steel,20.9,1982.0,23.4,261.0,0.0,62.0
+Skid pin rear,Skids,Steel,24.0,2036.0,23.4,-1060.0,0.0,62.0
+Skid runner,Skids,Black satin,2326.8,2020.0,233.0,-261.2,0.0,122.9
+Steering column,Interior,Dark metal,223.7,34.0,108.4,-480.7,0.0,1461.6
+Tail lamp,Details,Tail lamp,102.4,1310.0,29.0,-1794.0,0.0,1077.1
+Tail plate,Shell,Carbon,259.5,916.6,189.0,-1225.4,0.0,654.9
+Tail ring,Shell,Burgundy satin,1060.3,1481.0,1049.0,-1569.5,0.0,1037.7
+Upper rail liner,Frame,Carbon,2616.3,817.1,826.0,1396.4,0.0,1016.2
+Upper wing,Wings,Carbon,825.9,5215.2,783.8,-2296.9,0.0,1813.4
+Upper wing tip,Wings,Burgundy satin,270.6,5432.9,325.6,-2008.0,0.0,1959.0
+Upper wing tip strip,Wings,Tail lamp,66.9,5388.5,259.4,-2116.6,0.0,1951.7
+Yoke button 0,Interior,Red anodised,14.9,16.0,18.5,-607.3,-75.0,1528.9
+Yoke button 1,Interior,Red anodised,14.9,16.0,18.5,-607.3,75.0,1528.9
+Yoke button 2,Interior,Steel,14.9,16.0,18.5,-619.2,-75.0,1496.0
+Yoke button 3,Interior,Steel,14.9,16.0,18.5,-619.2,75.0,1496.0
+Yoke button 4,Interior,Steel,14.9,16.0,18.5,-626.1,-30.0,1477.2
+Yoke button 5,Interior,Steel,14.9,16.0,18.5,-626.1,30.0,1477.2
+Yoke hub,Interior,Carbon,56.6,208.0,100.8,-600.8,0.0,1500.0
+Yoke rim,Interior,Seat,78.5,313.9,164.4,-603.9,0.0,1493.8
+Yoke screen,Interior,Screen,17.8,90.0,43.2,-607.3,0.0,1519.4

@@ -1,0 +1,21 @@
+{
+ "overall_mm": [
+  4848,
+  2147,
+  1309
+ ],
+ "lowest_mm": -1,
+ "wheelbase_mm": 2800,
+ "front_track_mm": 1810,
+ "rear_track_mm": 1790,
+ "front_tyre_mm": [
+  285,
+  680
+ ],
+ "rear_tyre_mm": [
+  345,
+  720
+ ],
+ "parts": 318,
+ "roof_height_mm": 1100
+}
