@@ -44,9 +44,10 @@ function parse(root, id) {
         const local = inv.clone().multiply(o.matrixWorld);
         const wheel = /wheel_(FL|FR|RL|RR)/.exec(o.name)?.[1] || null;
         const glass = /glass/.test(o.name) || /glass/.test(o.material?.name || '');
-        const part = { geo: o.geometry, local, wheel, glass };
+        const prop = /^prop_/.test(o.name) ? (/lower/.test(o.name) ? -1 : 1) * (/right/.test(o.name) ? -1 : 1) : 0;      // which way it turns
+        const part = { geo: o.geometry, local, wheel, glass, prop };
         if (!wheel && !glass) markHelmet(o.geometry, local);
-        if (wheel) {
+        if (wheel || prop) {
           o.geometry.computeBoundingBox();
           const hub = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(local);
           part.hub = hub;
@@ -201,6 +202,7 @@ export class Fleet {
         const mv = c.moved ?? Math.hypot(c.group.position.x - st.x, c.group.position.z - st.z);
         st.spin = (st.spin + mv / (0.34 * this.scale)) % (Math.PI * 2);
         let dy = c.group.rotation.y - st.ry; if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2;
+        st.turn = ((st.turn || 0) + dt * 27) % (Math.PI * 2);
         st.steer += (THREE.MathUtils.clamp(dy / Math.max(dt, 1e-3) * 0.35, -0.4, 0.4) - st.steer) * Math.min(1, dt * 8);
         if (c.steer !== undefined) st.steer = c.steer;
       }
@@ -217,6 +219,9 @@ export class Fleet {
           R.makeRotationZ(-st.spin);
           if (p.wheel[0] === 'F') R.premultiply(Y.makeRotationY(st.steer));
           M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R).multiply(p.pre);
+          im.setMatrixAt(i, M.premultiply(W));
+        } else if (p.prop) {
+          M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R.makeRotationY(p.prop * (st.turn || 0))).multiply(p.pre);
           im.setMatrixAt(i, M.premultiply(W));
         } else im.setMatrixAt(i, M.copy(W).multiply(p.local));
         C.set(c.c1); im.geometry.attributes.iC1.setXYZ(i, C.r, C.g, C.b);

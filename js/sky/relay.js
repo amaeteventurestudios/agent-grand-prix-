@@ -22,7 +22,7 @@ const BAY = {
 const out = (i) => Math.floor(i / 2) % 2;
 const lane = (b, sd, lat, i) => (b.run ? sd * (b.run + b.row * out(i)) + clamp(lat * 0.2, -0.8, 0.8) : lat);
 const berth = (b, i) => b.park + (b.row || 0) * out(i);
-const WIDE = 2.2;                      // on open water the racing line spreads out by this much
+const WIDE = [1, 2.2, 2];              // on open water and in the air the racing line spreads out by this much
 const NAMES = ['out', 'back', 'grab', 'land'];
 
 export class Relay {
@@ -66,7 +66,7 @@ export class Relay {
   // pack is 0..1 while the power pack is between the two.
   pose(i, d, lat) {
     const out = { kind: this.kind(i, d), main: null, others: [], pack: -1, blend: 0 };
-    const line = out.kind === BOAT ? lat * WIDE : lat;      // where it races away from the handovers
+    const line = lat * WIDE[out.kind];      // where it races away from the handovers
     let main = { kind: out.kind, s: d, lat: line, lift: out.kind === PLANE ? this.T.air[Math.floor(((d % this.T.N) + this.T.N) % this.T.N)] : 0, yaw: 0 };
     for (const h of this.H) {
       const rel = this.rel(h, i, d), air = h.id === 'grab', sw = air ? 0 : SWITCH;

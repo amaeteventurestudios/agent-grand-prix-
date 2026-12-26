@@ -19,8 +19,8 @@ const HOOP = 14, HOOP_UP = 4;                                    // the rings ro
 const LEVELS = ['#ffb81c', '#e6377a', '#ff7a2f', '#12b3a6', '#7a4be0', '#2f7bf2', '#f2542d', '#1fae6b', '#ffb81c'];
 const CREAM = '#efe6d6', ROAD = '#43474f', CONCRETE = '#d3d0c8', STEEL = '#c3c9cf';
 // the three machines of the relay, in the order of js/sky/relay.js, and where a driver's camera sits on each
-const MACHINES = ['hypercar', 'skiff', 'swift'], EYES = [[1.35, 1.42], [1.9, 1.75], [2.9, 1.75]];
-const BOAT_SCALE = 1.15;
+const MACHINES = ['hypercar', 'skiff', 'swift'], EYES = [[1.35, 1.42], [1.9, 1.75], [0.45, 1.9]];
+const BOAT_SCALE = 1.15, SCALES = [CAR_SCALE, BOAT_SCALE, 1.1];
 const o = {}, o2 = {};
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Qy = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 
@@ -402,7 +402,7 @@ export class SkyWorld extends World {
     if (this.machines) { simple(false); return; }
     this.machinesReady ||= Promise.all(MACHINES.map(loadCar)).then((models) => {
       if (this.disposed) return;
-      this.machines = models.map((m, k) => new Fleet(this, m, k === BOAT ? BOAT_SCALE : CAR_SCALE, 80)); this.machines[0].setGlow(1.1); simple(false);
+      this.machines = models.map((m, k) => new Fleet(this, m, SCALES[k], 80)); this.machines[0].setGlow(1.1); simple(false);
     }).catch((e) => console.warn('the relay models failed to load, keeping the simple cars', e));
   }
   setCars(cars) {
@@ -423,7 +423,7 @@ export class SkyWorld extends World {
       lean = clamp(v * v * T.kr[i] * 0.026, -0.42, 0.42) * f; nose = Math.sin(t * 1.1 + m.s * 0.03) * 0.012 + 0.02 * f;
     } else {
       a.set(o2.fx, o2.fy, o2.fz); b.set(o2.ux, o2.uy, o2.uz); c.set(o2.wx, o2.wy, o2.wz);
-      if (m.kind === PLANE) { lean = clamp(v * v * T.kr[i] * 0.008, -0.5, 0.5) + clamp(m.yaw * 1.6, -0.6, 0.6); nose = m.climb || 0; }
+      if (m.kind === PLANE) { lean = clamp(v * v * T.kr[i] * 0.008, -0.5, 0.5) + clamp(m.yaw * 1.6, -0.6, 0.6); nose = (m.climb || 0) - 0.13 * clamp(v / 45, 0, 1); }
     }
     M4.makeBasis(a, b, c); q.quaternion.setFromRotationMatrix(M4).multiply(Qy.setFromAxisAngle(UP, -m.yaw));
     q.level = (q.level || new THREE.Quaternion()).copy(q.quaternion);
@@ -454,7 +454,7 @@ export class SkyWorld extends World {
     const steer = clamp(this.T.k[Math.floor(((d % this.T.N) + this.T.N) % this.T.N)] * -9 - (m.yaw || 0) * 0.8, -0.42, 0.42);
     ob.items.push({ kind: m.kind, group: me, key: '', moved, steer, main: true, go: clamp(c.v / 22, 0, 1), m });
     // the camera follows a point that glides from the old machine to the new one
-    const was = ob.kind; ob.kind = m.kind; ob.eye = EYES[m.kind]; ob.off ||= new THREE.Vector3();
+    const was = ob.kind; ob.kind = m.kind; ob.eye = EYES[m.kind]; ob.rl.scale.setScalar(m.kind === CAR ? 1 : 0.001); ob.off ||= new THREE.Vector3();
     if (was !== undefined && was !== m.kind && dt < 1) { ob.off.copy(g.position).sub(me.position); if (ob.off.length() > 45) ob.off.set(0, 0, 0); }
     ob.off.multiplyScalar(Math.exp(-dt * 2.6));
     g.position.copy(me.position).add(ob.off); g.quaternion.copy(me.level);
