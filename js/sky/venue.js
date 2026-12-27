@@ -6,7 +6,7 @@
 //   topFeet               how high the aircraft go; every other height follows it
 export const SKY = {
   id: 'sky2091', city: 'Detroit', country: 'USA', flag: '🇺🇸', region: 'North America',
-  circuit: 'Riverfront Skyway, 2091', topFeet: 600,
+  circuit: 'Riverfront Skyway', topFeet: 600,
   // Heights, in steps: 1 is the start straight, 20 is the top (topFeet)
   levels: [1, 20, 10, 5, 16, 8, 4, 2, 1],
   // the look of the place, read by the same code that builds the other venues

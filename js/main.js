@@ -102,11 +102,11 @@ function attract() {
   G.attract = true; G.ended = false; sound.stop(); music.play(1.5); live.clear(); G.room = null; stopListening(); G.lesson = null; lessonCard(null);
   const n = dayNumber(), venue = PRACTICE ? SKY : dailyVenue(n);
   loadVenue(venue);
-  const setup = setupRace({ venue, seed: hashString('attract-' + n), team: team(), withPlayer: false, laps: 30, car: CAR });
+  const setup = setupRace({ venue, seed: hashString('attract-' + (G.show ? Date.now() : n)), team: team(), withPlayer: false, laps: PRACTICE ? 7 : 30, car: CAR });
   G.race = setup.make(); G.setup = setup; G.venue = venue; G.evIdx = 0;
   world.setCars(G.race.cars);
   G.race.start();
-  for (let i = 0; i < 20 * 35; i++) G.race.step();
+  if (!G.show) for (let i = 0; i < 20 * 35; i++) G.race.step();
   G.sel = G.race.order[0].id;
   G.attractT = 0;
   cams.setMode(GLANCE.matches ? 'chase' : 'live');
@@ -116,7 +116,13 @@ function attract() {
   app.classList.add('attract');
   buildTower();
   G.homeFull = false;   // every return home starts on the race itself; the menu opens on a tap
-  home();
+  if (G.show) hide(); else home();
+}
+
+// "Just watch" on the practice track: the short race as a show (js/sky/watch.js), over and over until you leave
+function watchSky() {
+  G.show = sky.show({ G, cams, stage, restart: attract, leave: () => { G.show = null; attract(); } });
+  G.show.jump(0);
 }
 
 // ---------- a race survives a refresh ----------
@@ -281,13 +287,14 @@ function frame(now) {
   if (R && R.started && !R.done && G.room && !G.attract) liveCatchUp();
   else if (R && R.started && !G.paused && !R.done) {
     // reduced motion: the race behind the home page holds still, a picture rather than a film
-    G.acc += dt * (G.attract ? (reduce ? 0 : 1) : G.speed);
+    G.acc += dt * (G.attract ? (reduce && !G.show ? 0 : 1) : G.speed);
     let n = 0;
     while (G.acc >= DT && n < 60) { R.step(); G.acc -= DT; n++; }
     if (n === 60) G.acc = 0;
     if (G.attract && R.done) attractRestart();
   }
-  if (G.attract && R) { // home screen: cut between TV and chase shots of the leading cars
+  if (G.show && R) G.show.frame(dt);
+  else if (G.attract && R) { // home screen: cut between TV and chase shots of the leading cars
     G.attractT += dt;
     // a phone's home screen is mostly the race, so it stays close on the cars: chase, then TV, then the director
     const shots = GLANCE.matches ? ['chase', 'tv', 'live'] : ['live', 'tv'];
@@ -329,7 +336,7 @@ function frame(now) {
 // ?stats: frame rate, draw calls and triangles in the corner, for checking real phones
 const statsEl = Object.assign(document.body.appendChild(document.createElement('div')), { className: 'stats-ovl' });
 statsEl.hidden = !(params.has('stats') || S.settings.stats);
-function attractRestart() { attractQueued || (attractQueued = setTimeout(() => { attractQueued = null; if (G.attract) attract(); }, 500)); }
+function attractRestart() { attractQueued || (attractQueued = setTimeout(() => { attractQueued = null; if (G.show) G.show.jump(0); else if (G.attract) attract(); }, G.show ? 6000 : 500)); }
 let attractQueued = null;
 
 // ---------- picking ----------
@@ -1829,7 +1836,7 @@ const icon = (k) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">${IC
 // and every way to race; the Anti-Bot Pass sits on the right, Get the app and Join us in the middle. On a phone
 // the panel shows Continue and the main modes (the rest behind "All modes"), and can be tucked away to watch.
 function home() {
-  if (PRACTICE) return sky.home({ show, hide, team: team(), venue: SKY, start: freePractice, laps: G.laps });
+  if (PRACTICE) return sky.home({ show, hide, team: team(), venue: SKY, start: freePractice, watch: watchSky });
   if (appOn()) return appTab(G.tab);
   const n = dayNumber(), dv = dailyVenue(n), done = S.daily.days[n], first = firstVisit();
   const sv = CALENDAR[(S.season.round - 1) % CALENDAR.length], seasonOver = S.season.round > CALENDAR.length;

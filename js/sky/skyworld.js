@@ -230,7 +230,7 @@ export class SkyWorld extends World {
     const T = this.T, h = T.half, g = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: '#ffb81c' }), navy = new THREE.MeshLambertMaterial({ color: '#14305e' });
     const mk = (w, hh, d, x, y, z, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); };
     mk(1, 10, 1, 0, 5, h + 2.4, gold); mk(1, 10, 1, 0, 5, -h - 2.4, gold); mk(1.4, 2.6, T.width + 6, 0, 9.4, 0, navy);
-    const words = canvasTexture(1024, 128, (x) => { x.fillStyle = '#14305e'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#ffb81c'; x.font = '800 92px "Barlow Semi Condensed", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`${this.venue.city.toUpperCase()}  2091`, 512, 68); });
+    const words = canvasTexture(1024, 128, (x) => { x.fillStyle = '#14305e'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#ffb81c'; x.font = '800 92px "Barlow Semi Condensed", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(this.venue.city.toUpperCase(), 512, 68); });
     for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.25), new THREE.MeshBasicMaterial({ map: words })); q.position.set(s * 0.72, 9.45, 0); q.rotation.y = s * Math.PI / 2; g.add(q); }
     this.lightsMat = [];
     for (let k = 0; k < 5; k++) { const m = new THREE.MeshBasicMaterial({ color: '#2a0c0c' }), l = new THREE.Mesh(new THREE.CircleGeometry(0.5, 16), m); l.position.set(-0.75, 7.5, (k - 2) * 1.4); l.rotation.y = -Math.PI / 2; g.add(l); this.lightsMat.push(m); }
