@@ -82,6 +82,7 @@ export class SkyWorld extends World {
       c.fromArray(this.skyCols, i * 3).lerp(warm, Math.pow((d - 0.3) / 0.7, 2.2) * 0.75 * k); c.toArray(this.skyCols, i * 3);
     }
     if (this.sunGlow) this.sunGlow.material.opacity = 0.9 * k;
+    if (this.water?.u) this.water.u.uGrey.value = clamp(rain * 1.1, 0, 0.8);
   }
 
   buildWater() {
