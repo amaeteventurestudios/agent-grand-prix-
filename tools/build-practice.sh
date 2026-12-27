@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the 2091 practice track as a folder that runs on any plain file host (no server behind it):
 #   bash tools/build-practice.sh OUT_DIR
-# The page is index.html with a short head; models also go in as .js for hosts that don't serve .glb.
+# The page is play.html with a short head; models also go in as .js for hosts that don't serve .glb.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=$1; mkdir -p "$D/assets/voice"
@@ -15,7 +15,7 @@ for (const p of ["people/crew", "people/driver", "people/racer", "buildings/city
   fs.writeFileSync(`${D}assets/${p}.glb.js`, `export default "${fs.readFileSync(`assets/${p}.glb`).toString("base64")}";\n`);
   fs.rmSync(`${D}assets/${p}.glb`);
 }
-const s = fs.readFileSync("index.html", "utf8"), head = s.slice(0, s.indexOf("<body")), body = s.slice(s.indexOf("<body"));
+const s = fs.readFileSync("play.html", "utf8"), head = s.slice(0, s.indexOf("<body")), body = s.slice(s.indexOf("<body"));
 const keep = (re) => (head.match(re) || []).join("\n");
 const out = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -1,5 +1,5 @@
 // Lists every English string the game can show, for translation: string literals and template
-// literals in js/*.js (a template's ${...} becomes {0}, {1}, …) and the text in index.html. Writes
+// literals in js/*.js (a template's ${...} becomes {0}, {1}, …) and the text in play.html. Writes
 // js/i18n/en.js, keeping the order of strings already there, so the translation files (the same list
 // in another language, index for index) stay lined up; new strings are added at the end.
 // Usage: npm i --no-save acorn acorn-walk && node tools/i18n-extract.mjs
@@ -45,7 +45,7 @@ for (const f of fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('
   });
 }
 file = '';
-const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const page = fs.readFileSync(path.join(root, 'play.html'), 'utf8');
 html(page.slice(page.indexOf('<body')).replace(/<script type="module"[\s\S]*$/, ''));
 (page.match(/var steps = \[([^\]]*)\]/)?.[1].match(/'[^']*'/g) || []).forEach((s) => add(s.slice(1, -1)));
 add('Lights out!');

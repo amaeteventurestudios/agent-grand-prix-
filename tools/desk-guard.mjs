@@ -16,7 +16,7 @@ async function boxes(browser, base, w, h) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
   await p.addInitScript(() => { try { localStorage.setItem('agp.lang', 'en'); } catch (e) { /* private mode */ } });
-  await p.goto(base + '/', { waitUntil: 'load' }); await p.waitForTimeout(3500);
+  await p.goto(base + '/play.html', { waitUntil: 'load' }); await p.waitForTimeout(3500);
   const grab = (sels) => p.evaluate((sels) => Object.fromEntries(sels.map((s) => {
     const el = document.querySelector(s); if (!el) return [s, null];
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);

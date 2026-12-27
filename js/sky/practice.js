@@ -18,13 +18,14 @@ export function home({ show, team, venue, start, watch }) {
   const names = { 1: 'Short', 5: 'Half', 10: 'Full race' };
   const sh = show(`
     <div class="sky-home">
-      <p class="sub">Practice build · ${venue.flag} ${esc(venue.city)}, ${esc(venue.country)}</p>
+      <p class="sub">${venue.flag} ${esc(venue.city)}, ${esc(venue.country)}</p>
       <h2>${esc(venue.circuit)}</h2>
       <p class="lede">Water, then air, then the road, and one driver does all of it. All twenty boats start together and run their laps on the river. At the dock the driver climbs out, walks up the ramp and takes off for laps round the tower, ${venue.topFeet} feet up, and down over the city. Then they land, get into the car and race it to the flag: through downtown, upside down, over the jump and home.</p>
       <p class="lede">Water and air keep everybody close. The car decides it. Keep some battery there: the upside-down stretch and the jump both need it.</p>
       <p class="lede">You run two drivers against 18 others: ${esc(team.drivers[0].name)}, whose boat is the <em>${BOATS.you[0]}</em>, and ${esc(team.drivers[1].name)}, with the <em>${BOATS.you[1]}</em>. Talk to them on the radio as usual.</p>
       <div class="seg" role="group" aria-label="Race length">${SETS.map((n) => `<button type="button" data-set="${n}" class="${n === set ? 'on' : ''}">${names[n]}<br><small>${SHARE.map((k) => k * n).join(' · ')} laps, ${time(n)}</small></button>`).join('')}</div>
       <div class="actions"><button class="btn" data-sky="go" type="button">Start the race</button><button class="btn ghost" data-sky="watch" type="button">Just watch</button></div>
+      ${window.AGP_PRACTICE ? '' : '<p class="lede sky-more"><a href="play">All races and your team</a><a href="./">About the game</a></p>'}
     </div>`, 'sky');
   sh.onclick = (e) => {
     const l = e.target.closest('[data-set]'), b = e.target.closest('[data-sky]');

@@ -418,7 +418,7 @@ function stripeCheckout(id, email, planId = 'year') {
   const f = new URLSearchParams({ mode: 'subscription', client_reference_id: id, 'metadata[uid]': id, 'metadata[plan]': planId, 'metadata[game]': 'agp',
     'subscription_data[metadata][uid]': id, 'subscription_data[metadata][plan]': planId, 'subscription_data[metadata][game]': 'agp',
     'line_items[0][quantity]': '1',
-    success_url: `${SITE}/?pass=ok`, cancel_url: `${SITE}/?pass=cancel` });
+    success_url: `${SITE}/play?pass=ok`, cancel_url: `${SITE}/play?pass=cancel` });
   // the product made in Stripe's catalog when its Price ID is set; otherwise the same plan described inline
   if (pl.price) f.set('line_items[0][price]', pl.price);
   else for (const [k, v] of Object.entries({ currency: 'usd', unit_amount: String(pl.cents), 'recurring][interval': pl.interval, 'recurring][interval_count': String(pl.count),

@@ -1757,6 +1757,8 @@ html.dk .sec-tick { left: 16px; bottom: 74px; }
 .sky-show div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 10px; }
 .sky-show .chip { pointer-events: auto; }
 .sky-home .seg { margin: 6px 0 14px; }
+.sky-more { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0 0; }
+.sky-more a { padding: 8px 0; color: inherit; text-underline-offset: 3px; }
 
 /* the car, one big picture (setup and onboarding) */
 .car-tile.car-one { display: block; width: 100%; max-width: 560px; margin: 6px auto 14px; padding: 0 0 12px; text-align: center; cursor: pointer; }

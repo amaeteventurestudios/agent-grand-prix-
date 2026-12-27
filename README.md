@@ -66,7 +66,7 @@ has two screens: live timing and the race as the TV shows it.
 refresh rebuilds the race to the same moment. This works on one device; carrying a race across devices needs the game server.
 
 Files: `js/data.js` (calendar, teams), `js/track.js` (original circuit generator), `js/sim.js` (deterministic 20 Hz race engine, Node-testable),
-`js/game.js` (race setup), `js/world.js` (3D world), `js/cams.js` (cameras), `js/main.js` (UI). `artifact.html` is `index.html` without the document wrapper, for the hosted preview.
+`js/game.js` (race setup), `js/world.js` (3D world), `js/cams.js` (cameras), `js/main.js` (UI). The homepage is `index.html` with `home/`; the game page is `play.html`, served at `/play`. `artifact.html` is `play.html` without the document wrapper, for the hosted preview.
 
 On track both of your cars carry a ring (the one you follow is brightest). The race engineer talks to
 your drivers all race (`js/main.js`, `engineer()`): every lap each car hears its position, the gap
@@ -150,7 +150,7 @@ for you. Each player gets 20 messages in 10 minutes and 150 a day. Without a key
 Limits from the platform: 12 outbound messages a minute (the agent keeps to 10 and merges lines),
 15 polls a minute, text up to 4096 characters. Only the agent's creator can chat with it.
 
-**SEO and sharing**: `index.html` carries the title, description, canonical URL, Open Graph and X card tags and JSON-LD (`WebSite`, `VideoGame`) in the static HTML. Images in `assets/brand/`: `og-image.jpg` (1200×630 share preview), `agent-grand-prix-thumbnail.jpg` (full 16:9 promo image), icons. `robots.txt`, `sitemap.xml` (update `lastmod` when the page really changes), `llms.txt` (keep it to features that exist) and `site.webmanifest` sit at the root and are copied by `tools/build-site.sh`.
+**SEO and sharing**: `index.html` (homepage) and `play.html` (game) carry the title, description, canonical URL, Open Graph and X card tags and JSON-LD (`WebSite`, `VideoGame`) in the static HTML. Images in `assets/brand/`: `og-image.jpg` (1200×630 share preview), `agent-grand-prix-thumbnail.jpg` (full 16:9 promo image), icons. `robots.txt`, `sitemap.xml` (update `lastmod` when the page really changes), `llms.txt` (keep it to features that exist) and `site.webmanifest` sit at the root and are copied by `tools/build-site.sh`.
 
 ## Server
 

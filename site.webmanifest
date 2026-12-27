@@ -2,7 +2,7 @@
   "name": "Agent Grand Prix",
   "short_name": "Agent GP",
   "description": "Build your AI racing team and call the strategy in a free browser racing game.",
-  "start_url": "/",
+  "start_url": "/play",
   "scope": "/",
   "display": "fullscreen",
   "orientation": "any",

@@ -4445,7 +4445,8 @@ window.__agp = {
   get race() { return G.race; }, get world() { return world; }, renderer, camera, cams, THREE,
 };
 
-{ const saved = live.load(); if (!(saved && resumeRace(saved))) attract(); agentCatchUp(); bootDone(); }
+if (PRACTICE && params.has('watch') && !live.load()) { attract(); watchSky(); bootDone(); }   // the homepage's "Watch a race"
+else { const saved = live.load(); if (!(saved && resumeRace(saved))) attract(); agentCatchUp(); bootDone(); }
 // an account, when the service is running: a guest at first, so nothing is asked of a new player
 accountStart(S).then((fromServer) => {
   if (account.on) agentStatus();
