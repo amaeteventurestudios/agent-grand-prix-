@@ -12,7 +12,8 @@
 //   free         1 where nobody crashes, stops or touches (in the air, on the walls, at the docks)
 //   air          how far above the line the aircraft fly
 //   dock         1 where the drivers stop and change machines
-//   relay        the three changes of a lap; js/sky/relay.js moves the machines round them
+//   stops        the three changes of a lap; js/sky/stops.js moves the machines round them
+//   reach        how far to each side the machines (and the docks and platforms) come
 //   level        which of the eight steps of height this metre belongs to
 //   marks        named places on the lap, for cameras, scenery and the coach
 // No Three.js here, so Node can test it.
@@ -142,7 +143,14 @@ export function skyTrack(venue = SKY) {
 
   // walk it in 3D and cut it into exact metres
   const y = new Float64Array(n0 + 1); for (let i = 0; i < n0; i++) y[i + 1] = y[i] + sl[i];
-  const cum = new Float64Array(n0 + 1); for (let i = 0; i < n0; i++) cum[i + 1] = cum[i] + Math.hypot(1, sl[i]);
+  // near the ground a banked corner is lifted, so that its low edge stays above the pavement
+  {
+    const home0 = P.find((p) => p.id === 'home').i0 + HOME, last = P.find((p) => p.id === 'last'), need = new Float64Array(n0);
+    for (let i = last.i0; i < home0; i++) need[i] = Math.max(0, Math.sin(Math.abs(bank[i])) * 11.4 + 0.1 - (y[i] - y[home0]));
+    const wide = need.map((_, i) => { let m = 0; if (i >= last.i0 && i < home0) for (let d = -56; d <= 56; d += 2) m = Math.max(m, need[clamp(i + d, 0, n0 - 1)]); return m; }), lift = box(box(wide, 28), 28);
+    for (let i = 0; i < n0; i++) y[i] += lift[i];
+  }
+  const cum = new Float64Array(n0 + 1); for (let i = 0; i < n0; i++) cum[i + 1] = cum[i] + Math.hypot(1, y[i + 1] - y[i]);
   const total = cum[n0], N = Math.round(total), home = P.find((p) => p.id === 'home');
   // the start line: on the home straight, far enough along it for the whole grid and the pit lane
   const line0 = home.i0 + HOME;
@@ -185,14 +193,16 @@ export function skyTrack(venue = SKY) {
   marks.lip = lip; marks.touch = touch;
   // the changes: s is the first row, a and b the stretch where everybody is stopping or pulling away
   const change = (s, from, to) => ({ s, a: s - 24, b: s + PITCH * (ROWS - 1) + 24, from, to });
-  const R = T.relay = { out: change(marks.pier1[0] + 134, 0, 1), up: change(marks.pier2[0] + 134, 1, 2), land: change(marks.pad[0] + 160, 2, 0) };
-  T.dock = new Uint8Array(N);
+  const R = T.stops = { out: change(marks.pier1[0] + 134, 0, 1), up: change(marks.pier2[0] + 134, 1, 2), land: change(marks.pad[0] + 160, 2, 0) };
+  T.dock = new Uint8Array(N); T.reach = F(N); T.calm = new Uint8Array(N);
   const wet0 = marks.pier1[1], wet1 = marks.pier2[0], sky0 = marks.pier2[1], sky1 = marks.pad[0] + 40;
   for (let i = 0; i < N; i++) {
     T.mode[i] = i >= R.out.b && i < R.up.s ? 1 : i >= R.up.s && i < R.land.s ? 2 : 0;
     T.deck[i] = (i >= wet0 && i < wet1) || (i >= lip && i < touch) || (i >= sky0 && i < sky1) ? 0 : 1;
     T.air[i] = T.mode[i] === 2 ? AIR : 0;
     for (const d of [R.out, R.up, R.land]) if (i > d.a - 30 && i < d.b + 40) T.dock[i] = 1;
+    T.reach[i] = T.mode[i] === 2 ? 25 : T.mode[i] === 1 ? 23 : 12; for (const d of [R.out, R.up, R.land]) if (i > d.a - 260 && i < d.b + 160) T.reach[i] = Math.max(T.reach[i], d === R.land ? 28 : 44);
+    T.calm[i] = T.mode[i] || [R.out, R.up, R.land].some((d) => i > d.a - 280 && i < d.b + 200) ? 1 : 0;      // everybody keeps clear by looking along their own way
   }
   const near = (i, d) => i > d.a - 70 && i < d.b + 90;
   for (let i = 0; i < N; i++) {

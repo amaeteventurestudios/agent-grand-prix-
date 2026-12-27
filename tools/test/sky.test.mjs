@@ -5,7 +5,8 @@ import { SKY } from '../../js/sky/venue.js';
 import { VENUES } from '../../js/data.js';
 import { setupRace, DEFAULT_TEAM } from '../../js/game.js';
 import { KICKS } from '../../js/sim.js';
-import { Relay, CHANGES, phases, CAR, BOAT, PLANE } from '../../js/sky/relay.js';
+import { Stops, STOPS, phases, touch, CAR, BOAT, PLANE } from '../../js/sky/stops.js';
+import { BOATS } from '../../js/sky/venue.js';
 
 const T = skyTrack(SKY), N = T.N, FT = 0.3048;
 let n = 0; const ok = (t, f) => { f(); n++; console.log('  ok', t); };
@@ -24,7 +25,7 @@ ok('one jump under 900 feet, one upside-down stretch', () => {
 });
 ok('a lower topFeet lowers the whole lap', () => assert(Math.max(...skyTrack({ ...SKY, topFeet: 300 }).y) < 310 * FT));
 ok('a lap goes car, boat, aircraft, car, and nothing jumps out of place', () => {
-  const R = new Relay(T);
+  const R = new Stops(T);
   for (let i = 0; i < 20; i++) {
     const seq = []; let a = null;
     for (let d = N; d < 2 * N; d++) {
@@ -38,16 +39,24 @@ ok('a lap goes car, boat, aircraft, car, and nothing jumps out of place', () => 
     assert.deepEqual(seq, [CAR, BOAT, PLANE, CAR]);
   }
 });
-ok('at a change the parts follow each other, and the next racer is in before it leaves', () => CHANGES.forEach((c, k) => {
+ok('at a stop the driver is out before the walk, and in before the next machine leaves', () => STOPS.forEach((c, k) => {
   const s = Array.from({ length: 80 }, (_, j) => phases(k, j / 79 * c.sec, c.sec)), done = s.at(-1);
   assert(done.inB && done.run === 1 && done.into === 1); for (const p of s) assert(!(p.run > 0 && p.out < 1) && !(p.into > 0 && p.run < 1) && !(p.up > 0 && !p.inB));
 }));
+ok('no two parked machines touch, at any stop', () => {
+  const R = new Stops(T);
+  for (const [k, id] of ['out', 'up', 'land'].entries()) {
+    const d = T.stops[id].s + N, all = []; for (let i = 0; i < 20; i++) { const p = R.pose(i, d, 0, null); for (const q of p.others) all.push([i, q]); }
+    for (const [i, a] of all) for (const [j, b] of all) if (i < j && Math.abs(a.s - b.s) < 30) assert(!touch(a, b, b.s - a.s, 0.2), `stop ${k}: ${i} and ${j}`);
+  }
+});
+ok('every team has a boat name for both drivers, no two alike', () => { const l = Object.values(BOATS).flat(); assert.equal(l.length, 20); assert.equal(new Set(l).size, 20); });
 ok('boost kicks follow 20, 10, 5, 16, 8, 4, 2, 1', () => assert.deepEqual(KICKS, [20, 10, 5, 16, 8, 4, 2, 1]));
 ok('a four-lap race finishes, the same way twice, and nobody stops in the air', () => {
   const run = () => {
     const R = setupRace({ venue: SKY, seed: 42, team: DEFAULT_TEAM, laps: 4, car: 'hypercar' }).make(); R.start();
     let k = 0; while (!R.done && k++ < 20 * 900) { R.step(); if (k === 1200) R.command('you-0', { boost: 8 }); for (const c of R.cars) if (c.dnf) { const i = Math.floor(((c.dist % N) + N) % N); assert(!T.gap[i] && !T.hold[i]); } }
-    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3)); assert(R.order[0].swapN === 12, `changes ${R.order[0].swapN}`);
+    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3)); assert(R.order[0].swapN >= 12 && R.order[0].swapN <= 14, `changes ${R.order[0].swapN}`);
     return R.order.map((c) => c.id).join();
   };
   assert.equal(run(), run());

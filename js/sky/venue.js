@@ -17,3 +17,10 @@ export const SKY = {
 };
 // layout number of this track (1 and 2 are the generated flat circuits)
 export const SKY_LAYOUT = 3;
+
+// every boat has a name, painted on its deck (names.js): one for each of a team's two drivers
+export const BOATS = {
+  you: ['Mack Avenue', 'Second Shift'], atlas: ['Good Order', 'Clear Water'], lagoon: ['Eko Queen', 'Third Mainland'], sakura: ['First Light', 'Paper Crane'],
+  harmattan: ['Red Wind', 'Teranga'], pampas: ['Sunday Lunch', 'Silver River'], kili: ['Snow Line', 'Long Rains'], monsoon: ['Umbrella', 'Downpour'],
+  aurora: ['Cold Coffee', 'Late Sunset'], volta: ['Loud Music', 'Akwaba'],
+};
