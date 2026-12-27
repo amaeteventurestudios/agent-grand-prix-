@@ -10,6 +10,7 @@ import { Stands } from '../env.js';
 import { treeGeo, Boats, Clouds } from '../nature.js';
 import { sampleSky, WATER_Y, NEAR_SHORE, YARD_OFF, PITCH, ROWS } from './skytrack.js';
 import { rowOf } from './route.js';
+import { Water, spray } from './water.js';
 import { layer, Stops, STOPS, FLOAT, PADS, CAR, BOAT, PLANE, merge } from './stops.js';
 import { Racers } from './racers.js';
 import { buildStops } from './docks.js';
@@ -81,27 +82,15 @@ export class SkyWorld extends World {
       c.fromArray(this.skyCols, i * 3).lerp(warm, Math.pow((d - 0.3) / 0.7, 2.2) * 0.75 * k); c.toArray(this.skyCols, i * 3);
     }
     if (this.sunGlow) this.sunGlow.material.opacity = 0.9 * k;
+    if (this.water?.u) this.water.u.uGrey.value = clamp(rain * 1.1, 0, 0.8);
   }
 
   buildWater() {
     this.waterKind = 'river';
     this.land = this.T.land;
-    const n = this.noise, size = 128;
-    // small ripples, tileable, as a normal map
-    const h = (x, y) => { let s = 0; for (const [a, b, w, p] of [[1, 2, 1, 0], [3, 1, 0.7, 2], [2, 5, 0.5, 4], [7, 3, 0.35, 1], [5, 9, 0.25, 3], [11, 6, 0.18, 5]]) s += w * Math.sin((x * a + y * b) / size * Math.PI * 2 + p); return s; };
-    const map = canvasTexture(size, size, (x) => {
-      const im = x.createImageData(size, size);
-      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-        const dx = h(i + 1, j) - h(i - 1, j), dy = h(i, j + 1) - h(i, j - 1), l = Math.hypot(dx, dy, 1), k = (j * size + i) * 4;
-        im.data[k] = 128 - dx / l * 127; im.data[k + 1] = 128 - dy / l * 127; im.data[k + 2] = 128 + 127 / l; im.data[k + 3] = 255;
-      }
-      x.putImageData(im, 0, 0);
-    }, false);
-    map.repeat.set(56, 7);
-    this.waterMat = new THREE.MeshPhongMaterial({ color: '#1d74b4', specular: '#ffd9a0', shininess: 60, normalMap: map, normalScale: new THREE.Vector2(0.22, 0.22) });
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, FAR_SHORE - NEAR_SHORE + 60).rotateX(-Math.PI / 2), this.waterMat);
-    w.position.set(this.center.x, WATER, (NEAR_SHORE + FAR_SHORE) / 2); w.receiveShadow = !this.lite;
-    this.scene.add(w); void n;
+    const A = this.T.legs[1], end = (s) => { const i = (s + A.N) % A.N; return [A.x[i], A.z[i]]; };
+    this.water = new Water(this.scene, { y: WATER, z0: NEAR_SHORE - 30, z1: FAR_SHORE + 30, pier: [...end(-30), ...end(150)], sun: this.sunDir, pal: LOOK, lite: this.lite });
+    this.waterMat = this.water.mat;
   }
 
   height(x, z) { return this.land(x, z) > 0 ? LAND : -12; }
@@ -327,7 +316,9 @@ export class SkyWorld extends World {
     for (let s = 30, k = 0; s < B.N - 20; s += 46, k++) for (const sd of [1, -1]) {
       if (sd > 0 && (s > B.N - 640 || s < 190)) continue;                                // they come in to the dock on that side
       sampleSky(B, s, sd * 34, o); if (this.land(o.x, o.z) > -8 || this.course(o.x, o.z) < 30) continue; const c = k % 2 ? white : red;
-      g.push(vcolor(new THREE.ConeGeometry(1.1, 3.4, 10).translate(o.x, WATER + 1.7, o.z), c), vcolor(new THREE.CylinderGeometry(1.5, 1.3, 0.9, 12).translate(o.x, WATER + 0.2, o.z), white));
+      for (const q of [vcolor(new THREE.ConeGeometry(1.1, 3.4, 10).translate(o.x, WATER + 1.7, o.z), c), vcolor(new THREE.CylinderGeometry(1.5, 1.3, 1.5, 12).translate(o.x, WATER - 0.1, o.z), white)]) {
+        q.setAttribute('at', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2).map((_, i) => (i % 2 ? o.z : o.x)), 2)); g.push(q);
+      }
     }
     // a ring that would cut into the road or a pillar moves along until it is clear, or is left out
     const R = 28, road = this.T, open = (s) => {
@@ -340,7 +331,7 @@ export class SkyWorld extends World {
       if (s === undefined) continue;
       rings.push({ s, p: new THREE.Vector3(o.x, o.y, o.z), q: new THREE.Quaternion().setFromRotationMatrix(M4.makeBasis(va.set(o.wx, o.wy, o.wz), vb.set(o.ux, o.uy, o.uz), vc.set(-o.fx, -o.fy, -o.fz))) });
     }
-    this.scene.add(new THREE.Mesh(mergeGeometries(g.map((q) => q.toNonIndexed())), new THREE.MeshLambertMaterial({ vertexColors: true }))); this.rings = new Rings(this.scene, rings);
+    this.scene.add(new THREE.Mesh(mergeGeometries(g.map((q) => q.toNonIndexed())), this.water.float(new THREE.MeshLambertMaterial({ vertexColors: true })))); this.rings = new Rings(this.scene, rings);
   }
 
   // the crowd sits beside the start straight, in two stands: never under the road that crosses above
@@ -432,19 +423,13 @@ export class SkyWorld extends World {
   buildCars() {
     super.buildCars();
     for (const r of [this.ring, ...this.mineRings.map((q) => q.r)]) { r.material.polygonOffset = true; r.material.polygonOffsetFactor = -2; r.material.polygonOffsetUnits = -3000; }      // whole on a twisted road too
-    this.stops = new Stops(this.T, null); this.racers = new Racers(this.carGroup, this); this.airJets = new Air(this.carGroup, this.lite ? 260 : 520); this.grit = new Sparks(this.carGroup);
+    this.stops = new Stops(this.T, null); this.racers = new Racers(this.carGroup, this); this.airJets = new Air(this.carGroup, this.lite ? 260 : 520); this.mist = new Air(this.carGroup, this.lite ? 700 : 3200); this.grit = new Sparks(this.carGroup);
     // the safety car is the same car in silver, drawn with the others; only its lamps are its own
     this.scene.remove(this.scCar); this.scCar = new THREE.Group();
     [0.35, -0.35].forEach((z, k) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.4), this.scLamps[k]); l.position.set(-0.5, 1.56, z * CAR_SCALE); this.scCar.add(l); });
     this.scCar.visible = false; this.scene.add(this.scCar);
     const inst = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.carGroup.add(im); return im; };
-    const wake = canvasTexture(128, 64, (x) => {
-      const a = x.createLinearGradient(128, 0, 0, 0); a.addColorStop(0, 'rgba(255,255,255,.95)'); a.addColorStop(0.3, 'rgba(255,255,255,.5)'); a.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = a; x.beginPath(); x.moveTo(128, 26); x.lineTo(0, 0); x.lineTo(0, 64); x.lineTo(128, 38); x.fill();
-    });
-    this.fx = {
-      wake: inst(new THREE.PlaneGeometry(26, 7).rotateX(-Math.PI / 2).translate(-14, 0, 0), new THREE.MeshBasicMaterial({ map: wake, transparent: true, depthWrite: false, opacity: 0.85 }), 72),
-    };
+    this.fx = {};
     this.pool = []; this.poolN = 0;
   }
   // every team races the same three machines in its own colours
@@ -467,11 +452,15 @@ export class SkyWorld extends World {
     if (m.kind === PLANE) level(T, m.s, m.lat, o2, m.lift + up); else sampleSky(T, m.s, m.lat, o2, m.lift + up);
     q.position.set(o2.x, o2.y, o2.z); let lean = 0, nose = 0;
     if (m.kind === BOAT) {
-      // at speed only the tips of the foils are in the water; when it stops it settles on its hull
-      const go = clamp((m.go ?? 1) * v / 22, 0, 1), f = go * go * (3 - 2 * go), t = performance.now() / 1000;
-      q.position.y = WATER + (0.42 - 0.95 * (1 - f)) * BOAT_SCALE + Math.sin(t * 1.7 + m.s * 0.05) * 0.09;
+      // it rides on its foils with the propeller half in the water; when it stops it settles on its hull
+      const go = clamp((m.go ?? 1) * v / 22, 0, 1), f = go * go * (3 - 2 * go), W = this.water, n = go > 0.3 ? 2 : 3, L = 3.4, x = o2.x, z = o2.z;
+      const h = (k, w) => W.height(x + o2.tx * k - o2.tz * w, z + o2.tz * k + o2.tx * w, n), hb = h(L, 0), hs = h(-L, 0), hl = h(0, -2), hr = h(0, 2);
+      // the hull takes a moment to follow the water, more so at speed
+      const bob = [(hb + hs + hl + hr) / 4, Math.atan2(hb - hs, 2 * L) * (1 - 0.45 * f), Math.atan2(hr - hl, 4) * (1 - 0.55 * f)], was = q.bob, e = was ? 1 - Math.exp(-clamp(W.t - q.bobT, 0, 0.1) * (16 - 7 * f)) : 1;
+      if (was && W.t - q.bobT < 0.5) for (let k = 0; k < 3; k++) bob[k] = was[k] + (bob[k] - was[k]) * e; q.bob = bob; q.bobT = W.t;
+      q.position.y = WATER + (-0.19 - 0.34 * (1 - f)) * BOAT_SCALE + bob[0];
       a.set(o2.tx, 0, o2.tz); b.set(0, 1, 0); c.set(-o2.tz, 0, o2.tx);
-      lean = clamp(v * v * T.kr[i] * 0.026, -0.42, 0.42) * f; nose = Math.sin(t * 1.1 + m.s * 0.03) * 0.012 + 0.02 * f;
+      lean = clamp(v * v * T.kr[i] * 0.026, -0.42, 0.42) * f - bob[2]; nose = bob[1] + 0.03 * f;
     } else {
       a.set(o2.fx, o2.fy, o2.fz); b.set(o2.ux, o2.uy, o2.uz); c.set(o2.wx, o2.wy, o2.wz);
       if (m.kind === CAR && !T.gap[i]) this.stand(q, m, a, b, c, up);
@@ -537,8 +526,8 @@ export class SkyWorld extends World {
 
   update(race, alpha, dt, camera, sel, mine, tags, opts = {}) {
     this.poolN = 0; this.lag = (1 - alpha) * 0.05;      // the drawing runs a little behind the race's last step
-    this.stops.route = race.route; super.update(race, alpha, dt, camera, sel, mine, tags, opts);
-    const F = this.fx, T = this.T, lists = this.lists ||= [[], [], []]; let w = 0;
+    this.water.update(dt, camera); this.stops.route = race.route; super.update(race, alpha, dt, camera, sel, mine, tags, opts);
+    const F = this.fx, T = this.T, lists = this.lists ||= [[], [], []], wakes = this.water.wakes; wakes.begin();
     for (const l of lists) l.length = 0; this.racers.begin();
     const look = (t) => ({ c1: t.c1, c2: t.c2, glow: t.glow, finish: t.finish || 'satin' });
     for (const ob of this.carObjs.values()) {
@@ -548,13 +537,17 @@ export class SkyWorld extends World {
       if (this.carPose?.get(c.id)) { lists[CAR].push({ id: c.id, group: g, ...L, empty, selected: c.id === sel }); continue; }
       for (const it of ob.items) {
         lists[it.kind].push({ id: c.id + it.key + it.kind, who: c.id, group: it.group, ...L, moved: it.moved, steer: it.steer ?? 0, empty: empty || !!it.m?.empty, open: it.m?.open || 0, still: it.kind === PLANE && !!it.m?.empty, selected: c.id === sel });
-        if (it.kind === BOAT && it.go > 0.05) { va.copy(it.group.position); va.y = WATER + 0.12; F.wake.setMatrixAt(w++, M4.compose(va, it.group.level, vb.set(0.4 + it.go * 0.8, 1, 0.5 + it.go * 0.5))); }
+        if (it.kind === BOAT && it.main) {
+          const B = T.legs[0], m = it.m, p = it.group.position; va.set(1, 0, 0).applyQuaternion(it.group.level);
+          wakes.add(c.id, p.x + va.x * 0.6, p.z + va.z * 0.6, va.x, va.z, clamp(c.v / 24, 0, 1), (d, out) => sampleSky(B, m.s + 0.6 - d, m.lat, out));
+          const near = 1.15 - camera.position.distanceTo(p) / 150; if (near > 0) spray(this.mist, this.water, ob, it.group, BOAT_SCALE, c.v, dt < 0.2 ? dt * (opts.speed || 1) : 0, Math.min(1, near) * (this.lite ? 0.35 : 1));
+        }
       }
       if (ob.swap && !ob.swap.inB && camera.position.distanceToSquared(g.position) < 26000) this.act(ob, L);
       // the jump: air from under the car, and sparks when it touches down
       if (dt > 0 && dt < 1 && ob.kind === CAR && !c.dnf) { const s = ob.s, m = T.marks, f = s >= m.lip && s < m.touch ? (s - m.lip) / (m.touch - m.lip) : -1; if (camera.position.distanceToSquared(g.position) < 90000) jets(this.airJets, this.grit, ob, g, CAR_SCALE, f, c.v, dt * (opts.speed || 1), (ob.jumpF ?? -1) >= 0 && f < 0); else ob.jumpF = f; }
     }
-    this.racers.end();
+    this.racers.end(); wakes.end();
     if (this.machines) {
       for (const s of this.paddock?.spares || []) lists[CAR].push({ id: 'spare-' + s.team.id, group: s.mesh, ...look(s.team) });
       if (this.scCar.visible) lists[CAR].push({ id: 'sc', group: this.scCar, c1: '#dfe4ea', c2: '#ff8a1f', finish: 'gloss' });
@@ -564,15 +557,14 @@ export class SkyWorld extends World {
     const far = (q) => layer(q.car.i) * 100 + rowOf(q.car.i) + q.car.i / 100;
     const up = [...this.carObjs.values()].filter((q) => q.kind === PLANE && q.group.visible && !q.car.dnf);
     for (const q of up) { let r = 0; for (const p of up) if (p !== q && !q.swap && (p.swap || far(p) < far(q))) r = Math.max(r, clamp((13 - Math.hypot(p.me.position.x - q.me.position.x, p.me.position.z - q.me.position.z)) / 4, 0, 1) * Math.max(0, 3.6 + p.high + (p.rise || 0) - q.high)); q.rise = (q.rise || 0) + (r - (q.rise || 0)) * (1 - Math.exp(-dt * 5)); }
-    F.wake.count = w; const step = dt * (opts.speed || 1); this.airJets.update(step); this.grit.update(step);
+    const step = dt * (opts.speed || 1); this.airJets.update(step); this.mist.update(step); this.grit.update(step);
     const me = this.carObjs.get(sel); this.rings.update(step, me && me.kind === PLANE && me.s !== undefined ? me.s : null); this.pads.update(step, me && me.kind !== CAR ? me.car.i : -1); this.names?.update(lists[BOAT]);
     for (const im of Object.values(F)) im.instanceMatrix.needsUpdate = true;
     // the rings round your cars lie on the road; in the air there is none
-    const flying = (id) => { const q = this.carObjs.get(id); return q && (q.kind === PLANE || (q.kind === CAR && this.T.gap[Math.floor(q.s) || 0])); };
+    const flying = (id) => { const q = this.carObjs.get(id); return q && (q.kind !== CAR || (q.kind === CAR && this.T.gap[Math.floor(q.s) || 0])); };
     if (flying(sel) || this.carObjs.get(sel)?.swap) this.ring.visible = this.halo.visible = false;
     this.halo.visible = false; for (const q of this.mineRings) q.h.visible = false;      // (only the thin ring: a filled disc hides the bottom of the wheels)
     mine.filter((id) => id !== sel).forEach((id, k) => { const q = this.mineRings[k]; if (q && flying(id)) q.r.visible = q.h.visible = false; });
-    const nm = this.waterMat.normalMap; nm.offset.x += dt * 0.006; nm.offset.y += dt * 0.004;
   }
-  dispose() { this.racers.dispose(); for (const f of this.machines || []) f.dispose(); super.dispose(); }
+  dispose() { this.water.dispose(); this.racers.dispose(); for (const f of this.machines || []) f.dispose(); super.dispose(); }
 }
