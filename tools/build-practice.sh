@@ -6,12 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 D=$1; mkdir -p "$D/assets/voice"
 cp -r js css vendor "$D/"; cp -r assets/people assets/buildings assets/music assets/cars "$D/assets/"
-# the relay's car, boat and aircraft (without them the simple cars show)
+# the car, boat and aircraft (without them the simple cars show)
 for v in hypercar skiff swift; do if [ -f "assets/vehicles/$v/$v.glb" ]; then mkdir -p "$D/assets/vehicles/$v"; cp "assets/vehicles/$v/$v.glb" "$D/assets/vehicles/$v/"; fi; done
 for f in assets/voice/*.js; do case $f in *-academy.js) ;; *) cp "$f" "$D/assets/voice/" ;; esac; done
 node -e '
 const fs = require("fs"), D = process.argv[1] + "/";
-for (const p of ["people/crew", "people/driver", "buildings/city", "vehicles/hypercar/hypercar", "vehicles/skiff/skiff", "vehicles/swift/swift"].filter((p) => fs.existsSync(`${D}assets/${p}.glb`))) {
+for (const p of ["people/crew", "people/driver", "people/racer", "buildings/city", "vehicles/hypercar/hypercar", "vehicles/skiff/skiff", "vehicles/swift/swift"].filter((p) => fs.existsSync(`${D}assets/${p}.glb`))) {
   fs.writeFileSync(`${D}assets/${p}.glb.js`, `export default "${fs.readFileSync(`assets/${p}.glb`).toString("base64")}";\n`);
   fs.rmSync(`${D}assets/${p}.glb`);
 }

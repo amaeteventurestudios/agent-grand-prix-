@@ -32,8 +32,8 @@ function studioEnv(renderer) {
 
 const NOTES = {
   car: 'Every team races this car, in its own colours.',
-  boat: 'For the water leg of the Detroit relay.',
-  air: 'For the air leg of the Detroit relay.',
+  boat: 'For the water leg of the Detroit race.',
+  air: 'For the air leg of the Detroit race.',
 };
 
 export function openShowroom(ctx, opts = {}) {

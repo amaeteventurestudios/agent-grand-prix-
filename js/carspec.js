@@ -3,7 +3,7 @@
 import { driverPlan } from './track.js';
 //
 // Every team races the same car in its own colours, so the race is won by the drivers, the calls and the
-// setup, never by picking the right car. The boat and the aircraft race the water and air legs of the relay
+// setup, never by picking the right car. The boat and the aircraft race the water and air legs of the Detroit 2091 race
 // (js/sky). A strength is worth the same lap time (0.4%) averaged over every circuit in the calendar.
 export const MACHINES = [
   { id: 'hypercar', name: 'Hypercar', line: 'One seat, open flanks, twin rear wing', kind: 'car', c1: '#7a1420', c2: '#17181b', glow: '#fff4e0', corners: 0, braking: 0, straights: 0 },

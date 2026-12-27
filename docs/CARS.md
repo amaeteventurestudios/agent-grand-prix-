@@ -5,9 +5,9 @@ down to the drivers, the setup and the calls.
 
 | Id in the game | Machine | Where it races | Sources |
 |---|---|---|---|
-| `hypercar` | single-seat hypercar | every circuit, and the road legs of the relay | `art/vehicles/hypercar` |
-| `skiff` | J-foil race boat | the water leg of the relay (`js/sky`) | `art/vehicles/raceboat` |
-| `swift` | eVTOL with three double rotors | the air leg of the relay | `art/vehicles/evtol` |
+| `hypercar` | single-seat hypercar | every circuit, and the road legs of the Detroit 2091 race | `art/vehicles/hypercar` |
+| `skiff` | J-foil race boat | the water leg of the Detroit 2091 race (`js/sky`) | `art/vehicles/raceboat` |
+| `swift` | eVTOL with three double rotors | the air leg of the Detroit 2091 race | `art/vehicles/evtol` |
 
 `art/vehicles/README.md` says how each folder is laid out and how to rebuild a machine. For the game, export
 the `track` version, rename its levels to the id above, and compress it:
@@ -33,3 +33,11 @@ everywhere: it suits some circuits and not others. Racing earns the R&D points t
 (`js/rnd.js`).
 
 Checks: `node tools/test/cars.test.mjs`.
+
+The racer you see at the stops of the 2091 track is built by `art/people/racer.py`, then compressed. Keep the
+texture coordinates, which the game needs although the file carries no pictures:
+
+```
+python art/people/racer.py OUT_DIR
+npx gltfpack@0.22.0 -i OUT_DIR/racer.glb -o assets/people/racer.glb -cc -kn -kv -vtf
+```

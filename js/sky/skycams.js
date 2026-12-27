@@ -2,7 +2,7 @@
 // with the road and turns over with it. Pit lane, crew and overview shots are the game's usual ones.
 import * as THREE from 'three';
 import { sampleSky } from './skytrack.js';
-import { PLANE } from './relay.js';
+import { PLANE } from './stops.js';
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), up = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
 const o = {};
@@ -28,17 +28,25 @@ const SHOTS = {
   fly:   [11.5, 6.2, 0,   8,   0.6, [60, 76], 4.5],       // an aircraft: from higher up, so the rotors show
 };
 
+// where the camera stands at each stop: along the course, out to the side, and up from the driver
+const VIEWS = [[9.5, 1.5, 4.2], [-8.5, 3, 4.6], [9.5, -1, 4.4]];
+
 export function skyCam(cams, dt, sel) {
   const W = cams.world, T = W.T, c = cams.camera, ob = W.carObjs.get(sel);
   if (!ob) return false;
   const car = ob.car, g = ob.group, mode = cams.mode, phone = c.aspect < 0.8;
-  // a change of machine: from beside the pair, low, looking across at the racers
+  // a change of machine: walk along with the driver, from far enough to see both machines and what is between them
   if (ob.swap && mode !== 'overview') {
-    const w = ob.swap, mid = v1.copy(ob.items.find((q) => q.m === w.from).group.position).add(ob.items.find((q) => q.m === w.to).group.position).multiplyScalar(0.5);
-    sampleSky(T, w.from.s, 0, o); const near = phone ? 12.5 : 9.5, wet = w.k < 2;     // by the water: from above the boat, so both decks show
-    c.position.set(mid.x + o.tx * near, o.y + (wet ? 4.4 : 3.3), mid.z + o.tz * near).add(v2.set(o.tz, 0, -o.tx).multiplyScalar(w.sd * (wet ? -4.5 : 4.2)));
-    cams.look.copy(mid); cams.look.y = o.y + 1.5; c.up.set(0, 1, 0); c.lookAt(cams.look); fovTo(c, phone ? 72 : 56); cams.snap = true; cams.skyQ = null; return true;
+    const w = ob.swap, from = ob.items.find((q) => q.m === w.from).group.position, to = ob.items.find((q) => q.m === w.to).group.position;
+    const who = v1.copy(ob.runs === w.k && w.out > 0 ? (w.into >= 1 ? to : ob.runner) : from).lerp(v2.copy(from).add(to).multiplyScalar(0.5), w.into >= 1 ? 0 : 0.25), fresh = cams.swapOb !== ob || cams.swapK !== w.k;
+    if (fresh || !cams.swapAt) { cams.swapAt = (cams.swapAt || new THREE.Vector3()).copy(who); cams.swapOb = ob; cams.swapK = w.k; } else cams.swapAt.lerp(who, 1 - Math.exp(-dt * 3));
+    sampleSky(T, w.from.s, 0, o); const [along, side, high] = VIEWS[w.k], z = (phone ? 1.35 : 1) * cams.oZoom;
+    v2.set(-o.tz, 0, o.tx).multiplyScalar(w.sd * side).add(up.set(o.tx, 0, o.tz).multiplyScalar(along));
+    if (cams.oYaw) v2.applyAxisAngle(up.set(0, 1, 0), cams.oYaw);
+    c.position.copy(cams.swapAt).addScaledVector(v2, z); c.position.y += high * z;
+    cams.look.copy(cams.swapAt); c.up.set(0, 1, 0); c.lookAt(cams.look); fovTo(c, phone ? 66 : 54); ease(cams, dt); cams.snap = true; cams.skyQ = null; return true;
   }
+  cams.swapOb = null;
   if (mode === 'pit' || mode === 'crew' || mode === 'overview' || car.pit) { cams.skyQ = null; return false; }
   if (mode === 'tv') {
     const cs = ((car.dist % T.L) + T.L) % T.L; let best = 0, bd = 1e9;

@@ -9,7 +9,7 @@
 import { rng, clamp } from './rng.js';
 import { COMPOUNDS, POINTS } from './data.js';
 import { driverPlan } from './track.js';
-import { CHANGES } from './sky/relay.js';
+import { STOPS, Stops, touch, LIFTOFF, SIZE } from './sky/stops.js';
 import { slotOf } from './sky/skytrack.js';
 import { carMods } from './carspec.js';
 
@@ -100,7 +100,7 @@ function carLap(e, T) {
   return m ? (1 - driverPlan(T, null, m).lapTime / T.lapTime) / 0.045 : 0;
 }
 
-const CAR_W = 2.9, CAR_L = 7.6;   // a car's footprint on screen, in metres
+const CAR_W = 2.9, CAR_L = 7.6, LEN = CAR_L;   // a car's footprint on screen, in metres
 
 // what the engineer may show you unasked in Team Principal mode: the reading, never the order
 const FACTS = {
@@ -121,6 +121,7 @@ export class Race {
   constructor(opts) {
     Object.assign(this, { track: opts.track, venue: opts.venue, seed: opts.seed, laps: opts.laps });
     this.life = tyreLife(opts.laps);
+    this.carW = opts.track.sky ? 3.5 : CAR_W;     // on the raised track there is always daylight between two cars
     // stage (Racing Academy only): { calm: no failures, cues: [{ t, sc: 'SC' | 'VSC' }] }
     this.stage = opts.stage ? { ...opts.stage, cues: (opts.stage.cues || []).map((q) => ({ ...q })) } : null;
     this.r = rng(opts.seed);
@@ -352,7 +353,7 @@ export class Race {
       car.drs = str && dS < 32 && this.lapOf(car) > 1;
       if (str && dS < 45) car._vt *= 1 + 0.012 * (1 - dS / 45) + (car.drs ? 0.022 : 0);
       // cars are about 2.9 m wide and 7.3 m long on screen: anything closer than that side by side is the same line
-      const sameLine = Math.abs(car.lat - ahead.lat) < CAR_W;
+      const sameLine = Math.abs(car.lat - ahead.lat) < this.carW;
       // BOOST: with a car within reach, the move is on straight away, on a straight or into a corner
       // (the inside), and the boost carries it past (see the moves below); no cat and mouse
       if (car.boostT > 0 && car.pass && car.pass.boost && car.pass.id !== ahead.id && dS < 20) {
@@ -365,9 +366,9 @@ export class Race {
         // already off its line: go by on that side; nose to tail: the inside of a corner, else the open side
         const room = T.half - 1.6, off = car.lat - ahead.lat, k = !str ? Math.sign(T.k[i]) || 1 : 0;
         let side = Math.abs(off) > 1 ? Math.sign(off) : k || (ahead.lat > 0.5 ? -1 : 1);
-        if (Math.abs(ahead.lat + side * CAR_W * 1.18) > room) side = -side;
-        const lane = clamp(ahead.lat + side * CAR_W * 1.18, -room, room);
-        if (Math.abs(lane - ahead.lat) >= CAR_W) {
+        if (Math.abs(ahead.lat + side * this.carW * 1.18) > room) side = -side;
+        const lane = clamp(ahead.lat + side * this.carW * 1.18, -room, room);
+        if (Math.abs(lane - ahead.lat) >= this.carW) {
           car.tele.att++;
           car.pass = { id: ahead.id, side, lane, t: 12, boost: true };
           ahead.hold = { lat: ahead.lat, t: 13, by: car.id };
@@ -380,7 +381,7 @@ export class Race {
         } else if (ahead.letBy && ahead.letBy.id === car.id && !(ahead.letBy.wait > 0) && !car.pass && !ahead.pass && !this.sc && dS < 16) {
           // a team order: the car in front backs off and leaves the other side open
           const room = T.half - 1.6, side = ahead.lat > 0 ? -1 : 1;
-          car.pass = { id: ahead.id, side, lane: clamp(ahead.lat + side * CAR_W * 1.18, -room, room), t: 9 };
+          car.pass = { id: ahead.id, side, lane: clamp(ahead.lat + side * this.carW * 1.18, -room, room), t: 9 };
           ahead.hold = { lat: ahead.lat, t: 10, by: car.id };
         } else if (!car.pass && !ahead.pass && !(car.hold && car.hold.t > 0) && !this.sc && dS < (car.boostT > 0 ? 30 : car.dna ? car.dna.passGap : 13) && car._vt > ahead.v + 0.4 && (str || car.battle === 'attack' || car.ersMode === 'deploy')
           && !(car.order === 'hold' && ahead.team.id === car.team.id)) {
@@ -404,9 +405,9 @@ export class Race {
             const room = T.half - 1.6;
             const k = !str ? Math.sign(T.k[i]) || 1 : 0;   // in a corner, the inside
             let side = k || (ahead.lat > 0.5 ? -1 : ahead.lat < -0.5 ? 1 : (r() < 0.5 ? 1 : -1));
-            if (Math.abs(ahead.lat + side * CAR_W * 1.18) > room) side = -side;
-            const lane = clamp(ahead.lat + side * CAR_W * 1.18, -room, room);
-            if (Math.abs(lane - ahead.lat) >= CAR_W) {
+            if (Math.abs(ahead.lat + side * this.carW * 1.18) > room) side = -side;
+            const lane = clamp(ahead.lat + side * this.carW * 1.18, -room, room);
+            if (Math.abs(lane - ahead.lat) >= this.carW) {
               car.tele.att++;
               car.pass = { id: ahead.id, side, lane, t: 9 };
               ahead.hold = { lat: ahead.lat, t: 10, by: car.id };
@@ -414,16 +415,16 @@ export class Race {
           }
         }
         // until it has pulled out alongside, a car stays a car length behind
-        const clear = car.pass && car.pass.id === ahead.id && Math.abs(car.lat - ahead.lat) >= CAR_W;
+        const clear = car.pass && car.pass.id === ahead.id && Math.abs(car.lat - ahead.lat) >= this.carW;
         // (a car that is passing this one, alongside, is not one to queue behind)
         const beside = ahead.pass && ahead.pass.id === car.id && dS < CAR_L;
-        if (!clear && !beside && (!lapped || dS < 9)) car._vt = Math.min(car._vt, Math.max(ahead.v * 0.85, ahead.v + (dS - (car.battle === 'attack' ? 8.5 : 10)) * 0.7));
+        if (!clear && !beside && (!lapped || dS < 9)) car._vt = Math.min(car._vt, Math.max(ahead.v * 0.85, ahead.v + (dS - (car.battle === 'attack' ? 8.5 : 10) - (T.sky && T.mode[i] === 1 ? 3 : 0)) * 0.7));
       }
       // never through a car: the nearest one on this line (not always the nearest ahead) is braked for
       // in time, however fast we're closing, until we've pulled out alongside it
       let line = null, dL = 1e9;
       for (const o of onTrack) {
-        if (o === car || Math.abs(o.lat - car.lat) >= CAR_W) continue;
+        if (o === car || Math.abs(o.lat - car.lat) >= this.carW) continue;
         let d = ((o.dist % L) + L) % L - s; if (d < 0) d += L;
         if (d < dL && d < 120) { dL = d; line = o; }
       }
@@ -457,8 +458,8 @@ export class Race {
         continue;
       }
       // a boosted move, once it has pulled out of the other car's line, simply goes past
-      if (car.pass.boost && car.boostT > 0 && Math.abs(car.lat - o.lat) >= CAR_W) car._vt = Math.max(car._vt, o.v * 1.05 + 2.5);
-      if (Math.abs(car.lat - o.lat) >= CAR_W) {
+      if (car.pass.boost && car.boostT > 0 && Math.abs(car.lat - o.lat) >= this.carW) car._vt = Math.max(car._vt, o.v * 1.05 + 2.5);
+      if (Math.abs(car.lat - o.lat) >= this.carW) {
         const str = T.straight[Math.floor(((car.dist % L) + L) % L)];
         car._vt *= 1 + (str ? 0.03 : 0.015) + (car.battle === 'attack' ? 0.01 : 0) + (car.ersMode === 'deploy' && car.ers > 0 ? 0.03 : 0);
       }
@@ -488,8 +489,9 @@ export class Race {
         else if (car.stopT <= 0) this.finishStop(car);
         continue;
       }
-      if (T.relay && !car.pit && !car.finished) {
+      if (T.stops && !car.pit) {
         vt = this.changeOver(car, vt, dt);
+        vt = Math.min(vt, this.giveWay(car, i));
         if (car.swapT > 0) { car.v = 0; continue; }
       }
       if (vt > car.v) car.v = Math.min(vt, car.v + (13 * (1 - car.v / (T.vRef || 92)) + 1.5) * dt * (car.pace === 'push' ? 1.03 : 1) * (car.pass && !car.pass.abort ? 1.3 : 1) * (car.boostT > 0 ? 1.8 : 1));
@@ -518,7 +520,7 @@ export class Race {
         car.pass.t -= dt;
         // the lane is a car's width off the other car, wherever it is
         const room = T.half - 1.6;
-        car.pass.lane = clamp(o.lat + car.pass.side * CAR_W * 1.18, -room, room);
+        car.pass.lane = clamp(o.lat + car.pass.side * this.carW * 1.18, -room, room);
         latT = car.pass.lane;
         const os = ((o.dist % L) + L) % L; let d = s0 - os; if (d < -L / 2) d += L; if (d > L / 2) d -= L;
         if (!car.pass.contactChecked && Math.abs(d) < 2 && !o.pit && !o.dnf) {
@@ -685,7 +687,7 @@ export class Race {
         for (const o of this.cars) {
           if (o === car || !o.pit || o.dnf || o.pit.phase !== 'in') continue;
           let r = ((o.dist % L) + L) % L; if (r > L / 2) r -= L;
-          if (r > rel && r - rel < CAR_L + 1 && Math.abs(o.lat - car.lat) < CAR_W + 0.6) { car.pitLat = car.lat; vt = Math.min(vt, o.v - 3); }
+          if (r > rel && r - rel < CAR_L + 1 && Math.abs(o.lat - car.lat) < this.carW + 0.6) { car.pitLat = car.lat; vt = Math.min(vt, o.v - 3); }
         }
       }
       if (stacked) {
@@ -727,7 +729,7 @@ export class Race {
     for (const o of this.cars) {
       if (o === car || o.pit || o.dnf || o.finished || o.dist <= 0) continue;
       let d = (o.dist - car.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
-      if (Math.abs(d) < CAR_L + 0.5 && Math.abs(o.lat - lat) < CAR_W && Math.abs(o.lat - lat) < Math.abs(o.lat - car.lat)) return true;
+      if (Math.abs(d) < CAR_L + 0.5 && Math.abs(o.lat - lat) < this.carW && Math.abs(o.lat - lat) < Math.abs(o.lat - car.lat)) return true;
     }
     return false;
   }
@@ -737,7 +739,7 @@ export class Race {
     for (const o of this.cars) {
       if (o === car || o.dnf || o.finished || o.dist <= 0) continue;
       let d = (o.dist - car.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
-      if (d > (car.pit.blk > 1 || car.pit.phase === 'out' ? -2.5 : -CAR_L - 0.4) && d < CAR_L + 0.4 && Math.abs(o.lat - lat) < CAR_W + 0.2 && Math.abs(o.lat - lat) < Math.abs(o.lat - car.lat)) return true;
+      if (d > (car.pit.blk > 1 || car.pit.phase === 'out' ? -2.5 : -CAR_L - 0.4) && d < CAR_L + 0.4 && Math.abs(o.lat - lat) < this.carW + 0.2 && Math.abs(o.lat - lat) < Math.abs(o.lat - car.lat)) return true;
     }
     return false;
   }
@@ -758,7 +760,7 @@ export class Race {
     let best = null;
     for (const o of this.cars) {
       // the same lane: less than a car's width apart, or both still crossing over from the track
-      if (o === car || !o.pit || o.dnf || (!anyLane && Math.abs(o.lat - car.lat) >= CAR_W && !(entering(o) && entering(car)))) continue;
+      if (o === car || !o.pit || o.dnf || (!anyLane && Math.abs(o.lat - car.lat) >= this.carW && !(entering(o) && entering(car)))) continue;
       if (anyLane && Math.abs(o.lat) > Math.abs(P.fast) + 2) continue;   // already in the working lane
       let r = ((o.dist % L) + L) % L; if (r > L / 2) r -= L;
       const d = r - rel;
@@ -842,15 +844,57 @@ export class Race {
     }
   }
 
-  // the raised track's relay: brake to your slot, stand still while the driver changes machine, and go. swapN
-  // counts the changes a driver has made; swapT is the time left in this one (js/sky/relay.js draws it)
+  // the raised track's stops: brake to your space, stand still while the driver changes machine, and go. swapN
+  // counts the changes a driver has made; swapT is the time left in this one (js/sky/stops.js draws it)
   changeOver(car, vt, dt) {
-    if (car.swapT > 0) { car.swapT -= dt; return 0; }
-    const T = this.track, n = car.swapN || 0, k = n % CHANGES.length, c = CHANGES[k];
-    const left = Math.floor(n / CHANGES.length) * T.L + slotOf(T.relay[c.id], car.i) - car.dist;
+    const T = this.track;
+    if (car.swapT > 0) {
+      // nobody pulls out, or takes off, in front of somebody already coming past
+      const c = STOPS[car.swapK], hold = c.to === 2 ? LIFTOFF : dt, wait = car.swapT >= hold && car.swapT - dt < hold && this.passing(car);
+      if (!wait) car.swapT -= dt; else { car.swapLen += dt; car.swapT = Math.max(car.swapT, hold); }
+      return 0;
+    }
+    const n = car.swapN || 0, k = n % STOPS.length, c = STOPS[k];
+    const left = Math.floor(n / STOPS.length) * T.L + slotOf(T.stops[c.id], car.i) - car.dist;
     if (left > 0.05) return left < 400 ? Math.min(vt, Math.sqrt(2 * 13 * left) + 0.5) : vt;
-    car.swapN = n + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + (this.r() - 0.5) * 0.7;
+    car.swapN = n + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + this.r() * 0.5;
     return 0;
+  }
+
+  // where each machine really is on the water, in the air and at the stops, worked out once a step
+  placeOf(car) {
+    if (car.placeT !== this.t) { car.placeT = this.t; car.place = this.stops.place(car.i, car.dist, car.lat, car.swapT > 0 ? { k: car.swapK, u: car.swapLen - car.swapT, sec: car.swapLen } : null); }
+    return car.place;
+  }
+  aheadOf(car) {   // the others within reach in front, with how far ahead each one is
+    const L = this.track.L, out = [];
+    for (const o of this.cars) { if (o === car || o.pit || o.dnf) continue; let d = (o.dist - car.dist) % L; if (d < 0) d += L; if (d < 75 && (d > 0 || o.i < car.i)) out.push([o, d]); }
+    return out;
+  }
+  // the one behind waits: look along your own way, as far as it takes to stop, for anybody in it
+  giveWay(car, i) {
+    if (car.swapT > 0 || this.track.gap[i]) return 1e9;
+    this.stops ||= new Stops(this.track);
+    const near = this.aheadOf(car); let vt = 1e9; if (!near.length) return vt;
+    const S = this.stops, calm = this.track.calm[i], gap = calm ? 0.9 : 0.4, reach = Math.min(75, car.v * car.v / 44 + 5), step = calm ? 3 : 4;
+    const rising = (p, o) => (o.swapT > 0 && STOPS[o.swapK].to === 2 && o.swapT <= LIFTOFF + 3.5 ? { ...p, lift: 9 } : p);
+    for (let x = 0; x <= reach; x += x < 6 ? 1.5 : step) {
+      const me = x ? S.place(car.i, car.dist + x, car.lat) : this.placeOf(car), t = x / Math.max(6, car.v);
+      for (const [o, d] of near) {
+        if (d > x + 12) continue;
+        const now = this.placeOf(o), at = rising(now, o);
+        if (at !== now && touch(this.placeOf(car), at, d, gap)) continue;      // already over it: it waits, so go on
+        if (touch(me, at, d - x, gap)) vt = Math.min(vt, x < 1 ? o.v * 0.6 : Math.sqrt((o.v * Math.max(0, Math.cos(at.yaw - me.yaw)) * 0.96) ** 2 + 44 * Math.max(0, x - 3)));
+        // where it will be by then, going on as it is: the one behind drops back in good time
+        else if (calm && x && t < 2.5 && !(o.swapT > 0)) { const on = o.v * t; if (touch(me, S.place(o.i, o.dist + on, o.lat), d + on - x, gap)) vt = Math.min(vt, Math.max(o.v * 0.8, car.v * 0.8)); }
+      }
+    }
+    return vt;
+  }
+  passing(car) {
+    this.stops ||= new Stops(this.track);
+    const L = this.track.L; if (car.swapLen > STOPS[car.swapK].sec + 20) return false;
+    return this.cars.some((o) => { if (o === car || o.pit || o.dnf || o.swapT > 0) return false; let d = (car.dist - o.dist) % L; if (d < -L / 2) d += L; return d > -9 && d < (o.v < 1 ? 7.2 : 8 + o.v * 1.5) && this.stops.kind(o.i, o.dist) === STOPS[car.swapK].to; });
   }
 
   // the jump on the raised track: a car with charge left steers itself down onto the landing slope; one
@@ -951,7 +995,7 @@ export class Race {
     const crash = kind === 'crash';
     const want = crash ? (this.r() < 0.8 ? 'SC' : 'VSC') : (this.r() < 0.6 ? 'VSC' : this.r() < 0.4 ? 'SC' : null);
     if (!want) { this.emit('flag', `Yellow flags for the stopped ${car.code}.`, car); return; }
-    this.deploy(want, car);
+    this.deploy(this.track.sky ? 'VSC' : want, car);      // (no car can lead the field over water and through the air)
   }
 
   // Racing Academy scenes: a safety car on cue, so a lesson can teach the call that goes with it
@@ -1010,24 +1054,25 @@ export class Race {
 
   // no car drives through another: side by side they keep a car's width apart, nose to tail a car's length
   separate() {
+    const T = this.track, long = (c) => (T.sky ? 2 * SIZE[T.mode[Math.floor(c.dist % T.L)]][0] + 1 : LEN);
     const L = this.track.L, room = this.track.half - 1.4;
     // cars in the pit lane count too (a stopped car sits in its box, out of the way)
-    const cars = this.cars.filter((c) => !c.dnf && !c.finished && c.dist > 0 && !(c.stopT > 0) && !(this.track.dock && this.track.dock[Math.floor(c.dist % L)]));
+    const cars = this.cars.filter((c) => !c.dnf && (!c.finished || this.track.sky) && c.dist > 0 && !(c.stopT > 0) && !(this.track.dock && this.track.dock[Math.floor(c.dist % L)]));
     for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
-      const A = cars[a], B = cars[b];
+      const A = cars[a], B = cars[b], CAR_L = long(A);
       let d = (A.dist - B.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
       if (Math.abs(d) >= CAR_L) continue;
       const dl = A.lat - B.lat;
-      if (Math.abs(dl) >= CAR_W) continue;
+      if (Math.abs(dl) >= this.carW) continue;
       const passing = (A.pass && A.pass.id === B.id) || (B.pass && B.pass.id === A.id);
       if (A.pit || B.pit) {
         // in or next to the pit lane nobody is pushed sideways: the one behind waits
         const [back, front] = d < 0 ? [A, B] : [B, A];
         if (Math.abs(d) < CAR_L) { const n = Math.min(0.15, CAR_L - Math.abs(d)); back.dist -= n; back.nudge = (back.nudge || 0) + n; back.v = Math.min(back.v, front.v * 0.6); }
-      } else if (Math.abs(d) < CAR_L * 0.6 || (CAR_W - Math.abs(dl)) * 3 < CAR_L - Math.abs(d)) {
+      } else if (Math.abs(d) < CAR_L * 0.6 || (this.carW - Math.abs(dl)) * 3 < CAR_L - Math.abs(d)) {
         // alongside, or only touching at an angle: ease apart sideways, the passing car doing most of the
         // moving (sideways the drawn cars glide through a spring, where a shove backwards reads as a jolt)
-        const push = Math.min(0.14, (CAR_W - Math.abs(dl)) * 0.5) * (dl >= 0 ? 1 : -1);
+        const push = Math.min(0.14, (this.carW - Math.abs(dl)) * 0.5) * (dl >= 0 ? 1 : -1);
         const wa = A.pass && A.pass.id === B.id ? 0.8 : B.pass && B.pass.id === A.id ? 0.2 : 0.5;
         A.lat = clamp(A.lat + push * wa * 2, -room, room);
         B.lat = clamp(B.lat - push * (1 - wa) * 2, -room, room);
