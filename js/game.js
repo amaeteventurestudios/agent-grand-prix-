@@ -6,6 +6,7 @@ import { layoutSeedKey } from './layout.js';
 import { Race, qualify, lapsFor } from './sim.js';
 import { qualiPlan } from './quali.js';
 import { simInputs, slotOf, lockForRace } from './dna.js';
+import { route } from './sky/route.js';
 import { weatherFor } from './weather.js';
 import { teamCars, CAR } from './carspec.js';
 import { bestSetup } from './rnd.js';
@@ -118,7 +119,7 @@ export function raceLaps(track, length = 'short') {
 // (seconds; [] for a dry race), calm: true (no failures), cues: [{ t, sc: 'SC' }] }. Normal races have none.
 export function setupRace({ venue, seed, team, withPlayer = true, laps, startCompounds = {}, auto = false, dna = null, weather: source = 'simulated', car, stage = null, stops = null, seats = null, me = -1, quali = null, setups = null }) {
   const track = trackFor(venue);
-  const L = laps || lapsFor(track);
+  const L = laps || lapsFor(track), raceTime = track.legs ? route(track, L).time : L * track.lapTime * 1.1;
   const entries = seats ? shareTeams(seatRoster(seats)) : roster(team, withPlayer);
   const cars = car === undefined && !seats ? null : teamCars(TEAMS.map((t) => t.id));
   const pickFor = {};
@@ -136,7 +137,7 @@ export function setupRace({ venue, seed, team, withPlayer = true, laps, startCom
     // Without setups (the Daily, a live race) every car runs Balanced.
     if (setups && e.car) e.setup = e.player ? setups[e.id] || null : (pickFor[e.car] ||= bestSetup(track, e.car));
   }
-  let weather = weatherFor(source, venue, seed, L * track.lapTime * 1.1);
+  let weather = weatherFor(source, venue, seed, raceTime);
   // qualifying: one flying lap each (js/quali.js); quali holds the calls you made in the session,
   // and without them every car's agent makes its own. A live race keeps the quick one-lap order.
   let grid = seats ? qualify(entries, venue, seed, track) : qualiPlan({ entries, venue, seed, track, weather, choices: quali || {} }).order;
@@ -149,5 +150,5 @@ export function setupRace({ venue, seed, team, withPlayer = true, laps, startCom
   // your seat becomes you-0 and you-1 in this browser only, after qualifying: an id decides nothing in
   // the race itself, so every browser still runs the same race, and the whole page keeps working as is
   if (seats && me >= 0) for (const e of grid) if (e.team.id === `seat${me}`) { e.id = `you-${e.di}`; e.team.you = true; }
-  return { track, laps: L, grid, weather, stage, entries, make: () => new Race({ track, venue, seed, laps: L, grid, weather, stage }) };
+  return { track, laps: track.legs ? route(track, L).laps : L, grid, weather, stage, entries, make: () => new Race({ track, venue, seed, laps: L, grid, weather, stage }) };
 }

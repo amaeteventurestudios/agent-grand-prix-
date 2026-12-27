@@ -504,7 +504,7 @@ function toFlag(R, c) {
   if (!c || c.dnf) return null;
   if (c.finished) return 0;
   const pace = c.lastLap > 0 ? c.lastLap : R.track.lapTime * 1.1;
-  return Math.max(0, (R.laps * R.track.L - c.dist) / R.track.L * pace);
+  return R.timeLeft(c, pace);
 }
 const clock = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 function finUI(R) {
@@ -528,7 +528,7 @@ function tick() {
   agentsUI();
   // HUD
   const lead = R.order[0];
-  $('#hudLap').textContent = R.leaderLap(); $('#hudLaps').textContent = R.laps;
+  { const p = R.route ? R.route.name(R.leaderLap()) : null; $('#hudLap').textContent = p ? `${p.text} ${p.lap}` : R.leaderLap(); $('#hudLaps').textContent = p ? p.of : R.laps; }
   finUI(R);
   $('#hudFlag').textContent = G.venue.flag; $('#hudCity').textContent = G.venue.city;
   $('#hudWx').innerHTML = weatherHTML(R);
@@ -621,6 +621,7 @@ function engineer(R) {
     const c = R.byId.get(id); if (!c || c.dnf || c.finished) continue;
     if (!E.lap.has(id)) E.lap.set(id, c.lapsDone);
     if (c.lapsDone > E.lap.get(id)) { E.lap.set(id, c.lapsDone); E.pend.set(id, { kind: 'lap', at: performance.now() }); }
+    if (!R.onRoad(c)) continue;                          // what follows is about tyres and the pits
     const frac = (((c.dist % L) + L) % L) / L;
     if (frac > 0.5 && E.mid.get(id) !== c.lapsDone && c.lapsDone > 0) { E.mid.set(id, c.lapsDone); if (!E.pend.has(id)) E.pend.set(id, { kind: 'mid', at: performance.now() }); }
     // the last call before the pit entry, and push on the out lap
@@ -1273,6 +1274,7 @@ $('#drivers').addEventListener('click', (e) => {
 function sectorTicker(R) {
   const el = $('#secTick');
   if (G.attract || R.done || !R.started) { el.hidden = true; return; }
+  if (R.route) { const c = R.byId.get(G.mineSel || 'you-0'); if (!c || !R.onRoad(c)) { el.hidden = true; return; } }      // (the thirds are of the lap on the road)
   const L = R.track.L, S3 = L / 3;
   const sec = G.sec ||= { cars: new Map(), best: [Infinity, Infinity, Infinity], flash: null };
   for (const c of R.cars) {
@@ -3518,7 +3520,7 @@ function freePractice(laps) {
   const v = PRACTICE ? SKY : venueById('sakhir');
   live.clear();
   Object.assign(G, { kind: 'practice', venue: v, seed: hashString('practice-' + Date.now()), round: null, day: null });
-  G.laps = PRACTICE ? laps || 4 : raceLaps(trackFor(v), 'medium');
+  G.laps = PRACTICE ? laps || 7 : raceLaps(trackFor(v), 'medium');
   G.coach = true;
   startRace({}, false);
 }

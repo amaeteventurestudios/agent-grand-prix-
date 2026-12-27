@@ -1,5 +1,5 @@
-// What stands at the three stops: numbered bays for the cars, floating docks with a ramp down from the pier and
-// a finger beside each boat, and the platforms the aircraft use, off the road, with a numbered and lit pad each.
+// What stands at the two changes: floating docks with a ramp up to the pier and a finger beside each boat, the
+// platforms the aircraft use, with a numbered and lit pad each, and numbered bays for the cars.
 // Where everything goes comes from js/sky/stops.js, so what you see is where the machines really stop.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,7 +14,7 @@ export const PAD_R = 3.75;
 
 export function buildStops(world) {
   const T = world.T, solid = [], light = [], faces = [], H = STOPS.map((c) => ({ ...c, ...T.stops[c.id] }));
-  const at = (h, row, sd, ds, lat, y = 0) => { sampleSky(T, h.s + PITCH * row + ds, sd * lat, o, y); return new THREE.Vector3(o.x, o.y, o.z); };
+  const at = (h, row, sd, ds, lat, y = 0) => { sampleSky(T.legs[h.F], h.s + PITCH * row + ds, h.off + sd * lat, o, y); return new THREE.Vector3(o.x, o.y, o.z); };
   // a beam whose top face runs from a to b
   const beam = (a, b, w, t, c, list = solid) => {
     const f = b.clone().sub(a), len = f.length(); f.divideScalar(len); const s = new THREE.Vector3().crossVectors(f, UP).normalize(), u = new THREE.Vector3().crossVectors(s, f);
@@ -44,15 +44,15 @@ export function buildStops(world) {
   };
   const each = (f) => { for (let row = 0; row < ROWS; row++) for (const sd of [-1, 1]) f(row, sd, row * 2 + (sd > 0 ? 1 : 0)); };
 
-  // --- the two docks ---
-  for (const h of [H[0], H[1]]) {
-    const gate = h.id === 'out' ? -3.1 : 4.6, last = ROWS - 1, c = h.id === 'out' ? h.wait : h.berth, inner = 21.1, outer = 23.7;
+  // --- the dock ---
+  {
+    const h = H[0], gate = 4.6, last = ROWS - 1, c = h.berth, inner = 21.1, outer = 23.7;
     for (const sd of [-1, 1]) {
       // the long floating walkway, its yellow edge, and the piles that hold it
       const a = at(h, 0, sd, -11, (inner + outer) / 2, FLOAT), b = at(h, last, sd, 12, (inner + outer) / 2, FLOAT); beam(a, b, outer - inner, 0.35, WOOD); beam(a.clone().addScaledVector(UP, -0.35), b.clone().addScaledVector(UP, -0.35), outer - inner - 0.3, 0.55, DARK);
       for (const l of [inner + 0.08, outer - 0.08]) line(at(h, 0, sd, -11, l, FLOAT), at(h, last, sd, 12, l, FLOAT), 0.14, SAFE);
       for (let x = -11; x <= PITCH * last + 12; x += 1.6) line(at(h, 0, sd, x, inner + 0.2, FLOAT), at(h, 0, sd, x, outer - 0.2, FLOAT), 0.05, '#8f6c45');
-      for (let row = 0; row <= last; row++) { const p = at(h, row, sd, gate + (h.id === 'out' ? 5.5 : -5.5), inner - 0.35, FLOAT); p.y = WATER_Y - 4; post(p, 7.2, 0.28, STEEL); p.y = WATER_Y + 3.2; lamp(p, '#ffe9ad', 0.3); }
+      for (let row = 0; row <= last; row++) { const p = at(h, row, sd, gate - 5.5, inner - 0.35, FLOAT); p.y = WATER_Y - 4; post(p, 7.2, 0.28, STEEL); p.y = WATER_Y + 3.2; lamp(p, '#ffe9ad', 0.3); }
       // the edge of the pier: a kerb, and a rail with a gap at each ramp
       const e = h.width - 0.15; beam(at(h, 0, sd, -22, e, 0.28), at(h, last, sd, 22, e, 0.28), 0.3, 0.3, SAFE);
       for (let row = -1; row <= last; row++) rail(at(h, row, sd, row < 0 ? gate + PITCH - 14 - 6 : gate + 1.05, e, 0.28), at(h, row, sd, row === last ? gate + 12 : gate + PITCH - 1.05, e, 0.28));
@@ -64,16 +64,16 @@ export function buildStops(world) {
       for (const x of [-0.9, 0.9]) rail(at(h, row, sd, gate + x, h.width + 0.1, 0.25), at(h, row, sd, gate + x, inner + 0.1, FLOAT + 0.04));
       // the finger beside each boat: along the hull where they step aboard, between the boats where they land nose in
       const t = c.turn * D, on = (x, z, y) => at(h, row, sd, x * Math.cos(t) - z * Math.sin(t), c.lat + x * Math.sin(t) + z * Math.cos(t), y);
-      const f = h.id === 'out' ? [on(-6.0, -2.35, FLOAT), on(-0.45, -2.35, FLOAT)] : [on(10.5, 4.5, FLOAT), on(-1.5, 4.5, FLOAT)];
+      const f = [on(10.5, 4.5, FLOAT), on(-1.5, 4.5, FLOAT)];
       beam(...f, 1.15, 0.3, WOOD); beam(f[0].clone().addScaledVector(UP, -0.3), f[1].clone().addScaledVector(UP, -0.3), 0.9, 0.5, DARK);
       const p = f[1].clone(); lamp(p.addScaledVector(UP, 0.18), '#7dffd0', 0.16);
-      number(at(h, row, sd, h.id === 'out' ? -0.4 : 1.6, (inner + outer) / 2, FLOAT), heading(h, row, sd, 90).negate(), i, 1.5);
-      if (h.id === 'out') car(h, row, sd, h.berth, i); else pad(at(h, row, sd, 0, h.wait.lat), heading(h, row, sd, 0), i, 1);
+      number(at(h, row, sd, 1.6, (inner + outer) / 2, FLOAT), heading(h, row, sd, 90).negate(), i, 1.5);
+      pad(at(h, row, sd, 0, h.wait.lat), heading(h, row, sd, 0), i, 1);
     });
   }
   // --- the landing platform: a deck along each side of the road, above it, with steps down to the cars ---
   {
-    const h = H[2], last = ROWS - 1, x0 = h.width + 0.05, x1 = 25.2, a0 = -9, a1 = 9.5;
+    const h = H[1], last = ROWS - 1, x0 = h.width + 0.05, x1 = 25.2, a0 = -9, a1 = 9.5;
     for (const sd of [-1, 1]) {
       const m = (x0 + x1) / 2, a = at(h, 0, sd, a0, m, PADS), b = at(h, last, sd, a1, m, PADS); beam(a, b, x1 - x0, 0.5, DECK); beam(at(h, 0, sd, a0, m + 0.6, PADS - 0.5), at(h, last, sd, a1, m + 0.6, PADS - 0.5), x1 - x0 - 1.8, 0.9, PALE);
       beam(at(h, 0, sd, a0, x0 + 0.12, PADS), at(h, last, sd, a1, x0 + 0.12, PADS), 0.24, 2.4, PALE);

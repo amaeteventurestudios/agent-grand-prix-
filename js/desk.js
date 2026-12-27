@@ -434,7 +434,7 @@ export function createDesk(api) {
   function fit(T, w, h, pad) {
     const P = T.pit, pts = [];
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (let i = 0; i < T.N; i += 4) { x0 = Math.min(x0, T.x[i]); x1 = Math.max(x1, T.x[i]); z0 = Math.min(z0, T.z[i]); z1 = Math.max(z1, T.z[i]); }
+    for (const Q of T.legs || [T]) for (let i = 0; i < Q.N; i += 4) { x0 = Math.min(x0, Q.x[i]); x1 = Math.max(x1, Q.x[i]); z0 = Math.min(z0, Q.z[i]); z1 = Math.max(z1, Q.z[i]); }
     x0 -= Math.abs(P.lat); x1 += Math.abs(P.lat); z0 -= Math.abs(P.lat); z1 += Math.abs(P.lat);
     // the circuit's long side runs up the map, the same way in the small map and the big one
     const rot = x1 - x0 > z1 - z0;
@@ -455,6 +455,8 @@ export function createDesk(api) {
     bg.width = w * r; bg.height = h * r;
     const g = bg.getContext('2d'); g.scale(r, r); g.lineJoin = g.lineCap = 'round';
     const path = (pts, close) => { g.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = f(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); if (close) g.closePath(); };
+    // the raised track's other two loops: the boats' and the aircraft's
+    if (T.legs) T.legs.slice(0, 2).forEach((Q, k) => { const q = []; for (let i = 0; i < Q.N; i += 6) q.push([Q.x[i], Q.z[i]]); path(q, true); g.strokeStyle = k ? 'rgba(255, 214, 140, .8)' : 'rgba(70, 160, 255, .8)'; g.lineWidth = 2; g.setLineDash(k ? [2, 4] : []); g.stroke(); g.setLineDash([]); });
     const loop = []; for (let i = 0; i < T.N; i += 3) loop.push([T.x[i], T.z[i]]);
     const pl = lane(T, P, P.inS, P.outS, P.lat);
     const sw = w > 400 ? 1.6 : 1;
@@ -524,7 +526,7 @@ export function createDesk(api) {
     if (cv._key !== key) { cv._key = key; cv.width = w * r; cv.height = h * r; Object.assign(cv, background(cv, T, w, h, r)); }
     const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cv.bg, 0, 0); g.setTransform(r, 0, 0, r, 0, 0);
     const big = w > 400, my = api.mine(), lead = R.order.find((c) => !c.dnf), f = cv.f;
-    const at = (c) => { sampleTrack(T, c.dist, c.lat, tmp); return f(tmp.x, tmp.z); };
+    const at = (c) => { const k = R.route && c.id ? R.legOf(c) : -1; if (k >= 0) sampleTrack(T.legs[k], R.route.s(k, c.dist), 0, tmp); else sampleTrack(T, c.dist, c.lat, tmp); return f(tmp.x, tmp.z); };
     // the safety car, where the engine has it
     if (R.sc && R.sc.kind === 'SC' && R.sc.dist != null) { const [x, y] = at({ dist: R.sc.dist, lat: 0 }); g.fillStyle = '#ffd400'; g.fillRect(x - 7, y - 5, 14, 10); g.fillStyle = '#0a1226'; g.font = '700 8px system-ui'; g.textAlign = 'center'; g.fillText('SC', x, y + 3); }
     for (const c of R.cars) {

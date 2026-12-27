@@ -7,16 +7,24 @@ import { setupRace, DEFAULT_TEAM } from '../../js/game.js';
 import { KICKS } from '../../js/sim.js';
 import { Stops, STOPS, phases, touch, CAR, BOAT, PLANE } from '../../js/sky/stops.js';
 import { BOATS } from '../../js/sky/venue.js';
+import { route, SETS } from '../../js/sky/route.js';
 
-const T = skyTrack(SKY), N = T.N, FT = 0.3048;
+const T = skyTrack(SKY), N = T.N, FT = 0.3048, [B, A] = T.legs;
 let n = 0; const ok = (t, f) => { f(); n++; console.log('  ok', t); };
 ok('it is not in the calendar', () => assert(!VENUES.some((v) => v.id === SKY.id)));
-ok('about seven and a half miles, 600 feet at the top', () => {
-  assert(Math.abs(N / 1609 - 7.5) < 0.3); const top = Math.max(...T.y) - Math.min(...T.y);
-  assert(top <= 630 * FT && top > 520 * FT, `top ${top}`);
+ok('the road is about eight and a half miles and climbs to nearly 500 feet; the way through the air tops out near 600', () => {
+  assert(Math.abs(N / 1609 - 8.5) < 0.3); const top = (L) => Math.max(...L.y) / FT;
+  assert(top(T) > 460 && top(T) < 520 && top(A) > 520 && top(A) <= 640, `${top(T)} ${top(A)}`);
 });
-ok('the lap closes, without a step', () => { for (let i = 0; i < N; i++) { const j = (i + 1) % N; assert(Math.hypot(T.x[j] - T.x[i], T.y[j] - T.y[i], T.z[j] - T.z[i]) < 1.2, `at ${i}`); } });
-ok('no slope over ten degrees', () => { for (let i = 0; i < N; i++) assert(Math.abs(Math.asin(T.fy[i])) < 10 * Math.PI / 180, `at ${i}`); });
+ok('all three loops close, without a step', () => { for (const L of T.legs) for (let i = 0; i < L.N; i++) { const j = (i + 1) % L.N; assert(Math.hypot(L.x[j] - L.x[i], L.y[j] - L.y[i], L.z[j] - L.z[i]) < 1.2, `at ${i}`); } });
+ok('the boats stay level, on the water', () => { for (let i = 0; i < B.N; i++) assert(Math.abs(B.y[i] - B.y[0]) < 0.01); });
+ok('no edge of the road dips under the pavement', () => { for (let i = 0; i < N; i++) assert(T.y[i] - Math.abs(T.wy[i]) * 11 > -0.1, `at ${i}`); });
+ok('water, air, road: 1, 2 and 4 laps, or 10, 20 and 40 in about 30, 30 and 90 minutes', () => {
+  assert.deepEqual(SETS.map((n) => route(T, n * 7).count), [[1, 2, 4], [5, 10, 20], [10, 20, 40]]);
+  const R = route(T, 70), min = [R.left(0) - R.left(R.up), R.left(R.up) - R.left(R.land), R.left(R.land)].map((t) => t / 60);
+  [30, 30, 90].forEach((m, k) => assert(Math.abs(min[k] - m) < m * 0.12, `part ${k}: ${min[k]}`));
+});
+ok('no slope on the road over ten degrees', () => { for (let i = 0; i < N; i++) assert(Math.abs(Math.asin(T.fy[i])) < 10 * Math.PI / 180, `at ${i}`); });
 ok('the start straight is level at height 0', () => { for (let s = -300; s < 200; s++) { const i = (s + N) % N; assert(Math.abs(T.y[i]) < 0.6 && T.uy[i] > 0.99, `at ${s}`); } });
 ok('one jump under 900 feet, one upside-down stretch', () => {
   const runs = (f) => { let c = 0, m = 0, len = 0; for (let i = 0; i < N; i++) { if (f(i)) { if (!len) c++; m = Math.max(m, ++len); } else len = 0; } return [c, m]; };
@@ -24,19 +32,19 @@ ok('one jump under 900 feet, one upside-down stretch', () => {
   assert.deepEqual([g, u], [1, 1]); assert(gl <= 900 * FT); assert(ul / T.v[Math.round(T.marks.over[0])] < 10);
 });
 ok('a lower topFeet lowers the whole lap', () => assert(Math.max(...skyTrack({ ...SKY, topFeet: 300 }).y) < 310 * FT));
-ok('a lap goes car, boat, aircraft, car, and nothing jumps out of place', () => {
-  const R = new Stops(T);
+ok('a race goes boat, aircraft, car, and nothing jumps out of place', () => {
+  const r = route(T, 7), R = new Stops(T, r);
   for (let i = 0; i < 20; i++) {
-    const seq = []; let a = null;
-    for (let d = N; d < 2 * N; d++) {
-      const p = R.pose(i, d, 2), m = p.main;
+    const seq = []; let a = null; const skip = r.slot(1, i);
+    for (let d = 0; d < r.land + r.jump + 1500; d++) {
+      if (d > skip + 1 && d < skip + r.jump) continue;       // the engine skips this when a driver gets into the car
+      const p = R.pose(i, d, 2), m = p.main, L = T.legs[m.leg];
       if (!seq.length || seq[seq.length - 1] !== m.kind) seq.push(m.kind);
-      if (a && a.kind === m.kind) assert(Math.hypot(m.s - a.s - 1, m.lat - a.lat, m.lift - a.lift) < 1.2, `car ${i} at ${d - N}`);
-      a = m;
-      for (const o of [m, ...p.others]) { const s = Math.floor(((o.s % N) + N) % N); assert(o.kind !== CAR || T.deck[s] || T.gap[s], `a car with no road at ${s}`); }
-      if (m.kind === PLANE && m.s % N > T.marks.pier2[1] + 90 && m.s % N < T.marks.pad[0] - 80) assert(m.lift >= 10, `an aircraft low at ${d - N}`);
+      if (a && a.kind === m.kind && a.d === d - 1) { let ds = m.s - a.s; if (ds < -L.N / 2) ds += L.N; assert(Math.hypot(ds - 1, m.lat - a.lat, m.lift - a.lift) < 1.2, `driver ${i} at ${d}`); }
+      a = { ...m, d };
+      if (m.kind === PLANE && d > r.up + 220 && d < r.land - 330) assert(m.lift >= 10, `an aircraft low at ${d}`);
     }
-    assert.deepEqual(seq, [CAR, BOAT, PLANE, CAR]);
+    assert.deepEqual(seq, [BOAT, PLANE, CAR]);
   }
 });
 ok('at a stop the driver is out before the walk, and in before the next machine leaves', () => STOPS.forEach((c, k) => {
@@ -44,19 +52,20 @@ ok('at a stop the driver is out before the walk, and in before the next machine 
   assert(done.inB && done.run === 1 && done.into === 1); for (const p of s) assert(!(p.run > 0 && p.out < 1) && !(p.into > 0 && p.run < 1) && !(p.up > 0 && !p.inB));
 }));
 ok('no two parked machines touch, at any stop', () => {
-  const R = new Stops(T);
-  for (const [k, id] of ['out', 'up', 'land'].entries()) {
-    const d = T.stops[id].s + N, all = []; for (let i = 0; i < 20; i++) { const p = R.pose(i, d, 0, null); for (const q of p.others) all.push([i, q]); }
-    for (const [i, a] of all) for (const [j, b] of all) if (i < j && Math.abs(a.s - b.s) < 30) assert(!touch(a, b, b.s - a.s, 0.2), `stop ${k}: ${i} and ${j}`);
+  const r = route(T, 7), R = new Stops(T, r);
+  for (const k of [0, 1]) for (const d of [0, r.up + 200, r.end]) {
+    const all = []; for (let i = 0; i < 20; i++) { const p = R.pose(i, d, 0, null); for (const q of p.others) if (q.leg === k || q.leg === k + 1) all.push([i, q]); }
+    for (const [i, a] of all) for (const [j, b] of all) if (i < j && a.leg === b.leg && Math.abs(a.s - b.s) < 30) assert(!touch(a, b, b.s - a.s, 0.2), `stop ${k}: ${i} and ${j}`);
   }
 });
 ok('every team has a boat name for both drivers, no two alike', () => { const l = Object.values(BOATS).flat(); assert.equal(l.length, 20); assert.equal(new Set(l).size, 20); });
 ok('boost kicks follow 20, 10, 5, 16, 8, 4, 2, 1', () => assert.deepEqual(KICKS, [20, 10, 5, 16, 8, 4, 2, 1]));
-ok('a four-lap race finishes, the same way twice, and nobody stops in the air', () => {
+ok('a short race finishes, the same way twice: two changes each, in order, and nobody stops in the jump', () => {
   const run = () => {
-    const R = setupRace({ venue: SKY, seed: 42, team: DEFAULT_TEAM, laps: 4, car: 'hypercar' }).make(); R.start();
-    let k = 0; while (!R.done && k++ < 20 * 900) { R.step(); if (k === 1200) R.command('you-0', { boost: 8 }); for (const c of R.cars) if (c.dnf) { const i = Math.floor(((c.dist % N) + N) % N); assert(!T.gap[i] && !T.hold[i]); } }
-    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3)); assert(R.order[0].swapN >= 12 && R.order[0].swapN <= 14, `changes ${R.order[0].swapN}`);
+    const R = setupRace({ venue: SKY, seed: 42, team: DEFAULT_TEAM, laps: 7, car: 'hypercar' }).make(); R.start();
+    let k = 0; while (!R.done && k++ < 20 * 1300) { R.step(); if (k === 9000) R.command('you-0', { boost: 8 }); for (const c of R.cars) if (c.dnf && R.onRoad(c)) { const i = Math.floor(R.at(c)); assert(!T.gap[i] && !T.hold[i]); } }
+    assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3));
+    for (const c of R.cars) if (!c.dnf) assert.equal(c.swapN, 2);
     return R.order.map((c) => c.id).join();
   };
   assert.equal(run(), run());

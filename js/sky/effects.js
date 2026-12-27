@@ -90,8 +90,8 @@ export class Rings {
   // s: how far round the lap the aircraft you watch is, or null when you are not in the air
   update(dt, s) {
     this.t += dt; let next = -1;
-    if (s !== null) next = this.list.findIndex((q) => q.s > s);
-    if (next !== this.next) { if (next > this.next && this.next >= 0 && dt > 0) this.flash[this.next] = 1; else if (next < 0 && this.next === this.list.length - 1 && s !== null && dt > 0) this.flash[this.next] = 1; this.next = next; }
+    if (s !== null) { next = this.list.findIndex((q) => q.s > s); if (next < 0) next = 0; }      // round again
+    if (next !== this.next) { if (this.next >= 0 && next === (this.next + 1) % this.list.length && dt > 0) this.flash[this.next] = 1; this.next = next; }
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 7);
     this.list.forEach((q, i) => {
       const on = this.on[i] += ((i === next ? 1 : i === next + 1 ? 0.22 : 0) - this.on[i]) * (dt ? 1 - Math.exp(-dt * 9) : 1), f = this.flash[i] = Math.max(0, this.flash[i] - dt * 1.5);
