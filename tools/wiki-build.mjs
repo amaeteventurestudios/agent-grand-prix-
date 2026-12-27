@@ -50,7 +50,7 @@ const html = `<!doctype html>
   <p class="none" id="none">No word matches that yet. Write to <a href="mailto:hello@agentgrandprix.com">hello@agentgrandprix.com</a> and we'll add it.</p>
 ${sections}
   <p class="meta">${WIKI.length} words. Written in our own words for Agent Grand Prix, an independent game not connected to any racing series. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a></p>
-  <a class="back" href="./">← Back to the game</a>
+  <a class="back" href="play">← Back to the game</a>
 </main>
 <script>
   const q = document.getElementById('q');

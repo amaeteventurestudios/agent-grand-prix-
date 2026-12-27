@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Built on open source. Driver faces: Personas by Draftbit (https://personas.draftbit.com/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), changed (race suits, team colours, headsets). Full list and licences: /credits.html -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent Grand Prix | Build Your AI Racing Team. Race the World.</title>
+<meta name="description" content="Think you can outsmart the competition? Build your AI racing team, customize your drivers, master your strategy, and compete on circuits around the world. Start racing now.">
+<link rel="canonical" href="https://agentgrandprix.com/play">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#f4f6f9">
+<meta name="application-name" content="Agent Grand Prix">
+<meta name="apple-mobile-web-app-title" content="Agent GP">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Grand Prix">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://agentgrandprix.com/play">
+<meta property="og:title" content="Agent Grand Prix | Build Your AI Racing Team. Race the World.">
+<meta property="og:description" content="Think you can outsmart the competition? Build your AI racing team, customize your drivers, master your strategy, and compete on circuits around the world. Start racing now.">
+<meta property="og:image" content="https://agentgrandprix.com/assets/brand/og-image.jpg">
+<meta property="og:image:secure_url" content="https://agentgrandprix.com/assets/brand/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Agent Grand Prix: three futuristic open-wheel race cars on a wet city street circuit at sunset, with the tagline AI drivers. Your strategy.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agent Grand Prix | Build Your AI Racing Team. Race the World.">
+<meta name="twitter:description" content="Think you can outsmart the competition? Build your AI racing team, customize your drivers, master your strategy, and compete on circuits around the world. Start racing now.">
+<meta name="twitter:image" content="https://agentgrandprix.com/assets/brand/og-image.jpg">
+<meta name="twitter:image:alt" content="Agent Grand Prix: three futuristic open-wheel race cars on a wet city street circuit at sunset, with the tagline AI drivers. Your strategy.">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "Agent Grand Prix",
+  "url": "https://agentgrandprix.com/",
+  "inLanguage": "en"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Agent Grand Prix",
+  "url": "https://agentgrandprix.com/play",
+  "description": "A free browser racing management game. Two AI agents race for your team, and run it when you're away, while you call the strategy: tyres, pit stops, battery, attack or defend. Daily Grand Prix, a 25-round season and quick races on 46 original circuits.",
+  "image": "https://agentgrandprix.com/assets/brand/og-image.jpg",
+  "genre": [
+   "Racing",
+   "Strategy",
+   "Sports management"
+  ],
+  "gamePlatform": [
+   "Web browser",
+   "Desktop",
+   "Mobile"
+  ],
+  "applicationCategory": "Game",
+  "operatingSystem": "Any (runs in a modern web browser)",
+  "playMode": "SinglePlayer",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "USD",
+   "availability": "https://schema.org/InStock",
+   "url": "https://agentgrandprix.com/play"
+  }
+ }
+]
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/mobile.css">
+<link rel="stylesheet" href="css/desk.css">
+<script type="importmap">
+{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}
+</script>
+</head>
+<body>
+<header class="sr-only">
+  <h1>Agent Grand Prix</h1>
+  <p>A free browser racing game: build your AI racing team, name your drivers, call the strategy and race on circuits around the world.</p>
+</header>
+<noscript><p class="noscript">Agent Grand Prix runs in your browser and needs JavaScript and WebGL turned on. <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p></noscript>
+<!-- loading screen: runs on its own until the game's first screen is ready (js/main.js calls __bootDone) -->
+<div id="boot" class="boot" role="status" aria-live="polite"><div class="boot-in">
+  <p class="brand">AGENT <em>GRAND PRIX</em></p>
+  <div class="boot-car"><i id="bootBar"></i></div>
+  <p class="boot-step" id="bootStep">Opening the paddock…</p>
+  <div class="boot-flags" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+</div></div>
+<script>
+(function () {
+  var steps = ['Opening the paddock…', 'Fuelling the cars…', 'Painting the kerbs…', 'Warming the tyres…', 'Checking the weather radar…', 'Briefing your drivers…', 'Tuning the team radio…', 'Lining up the grid…'];
+  var i = 0, p = 4, bar = document.getElementById('bootBar'), st = document.getElementById('bootStep'), box = document.getElementById('boot');
+  var t = setInterval(function () { i = (i + 1) % steps.length; st.textContent = steps[i]; p += (92 - p) * 0.22; bar.style.width = p + '%'; }, 650);
+  window.__bootDone = function () { clearInterval(t); bar.style.width = '100%'; st.textContent = 'Lights out!'; setTimeout(function () { box.classList.add('out'); setTimeout(function () { box.remove(); }, 500); }, 250); };
+  setTimeout(function () { if (window.__bootDone && document.getElementById('boot')) window.__bootDone(); }, 15000);   // never stuck behind it
+})();
+</script>
+<div id="app" class="app">
+  <aside id="tower" class="tower panel" aria-label="Race order">
+    <div class="tower-head"><span>Order</span><button id="gapMode" class="mini" type="button">Interval</button></div>
+    <ol id="towerList" class="tower-list"></ol>
+  </aside>
+
+  <main id="stage" class="stage">
+    <canvas id="gl" aria-label="Race view. Tap a car to follow it."></canvas>
+    <div id="hud" class="hud" hidden>
+      <div class="hud-left">
+        <button id="menuBtn" class="chip icon" type="button" aria-label="Pause and menu">☰</button>
+        <div class="chip venue"><span id="hudFlag"></span><span id="hudCity"></span></div>
+        <div class="chip lap">LAP <b id="hudLap">1</b>/<span id="hudLaps">8</span></div>
+        <div class="chip fin" id="hudFin" title="Time to the chequered flag at the current lap pace" hidden></div>
+      </div>
+      <div class="hud-right">
+        <div class="chip wx" id="hudWx"></div>
+        <button id="soundBtn" class="chip icon" type="button" aria-label="Sound">🔊</button>
+        <button id="agentsBtn" class="chip agents" type="button" hidden>Hand to agents</button>
+        <div class="seg speed" role="group" aria-label="Race speed">
+          <button type="button" data-speed="1" class="on">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button><button type="button" data-speed="8" class="fast">8×</button><button type="button" data-speed="16" class="fast">16×</button>
+        </div>
+      </div>
+    </div>
+    <div id="camPill" class="cam-pill seg" role="group" aria-label="Camera" hidden>
+      <button type="button" data-cam="live" class="on">Live</button><button type="button" data-cam="overview">Overview</button><button type="button" data-cam="chase">Chase</button><button type="button" data-cam="fpv">Cockpit</button><button type="button" data-cam="tv">TV</button><button type="button" data-cam="pit">Pit</button>
+    </div>
+    <div id="follow" class="follow" hidden></div>
+    <div id="drivers" class="drivers" hidden aria-label="Your two cars"></div>
+    <div id="rails" class="rails" hidden aria-label="Calls for your two cars"></div>
+    <div id="suggest" class="suggest" hidden aria-live="polite"></div>
+    <div id="ack" class="ack" hidden aria-live="polite"></div>
+    <button id="boost" class="boost" type="button" hidden aria-label="ERS boost"><b>BOOST</b><span><i></i></span><small></small></button>
+    <button id="boxBtn" class="boxfab" type="button" hidden aria-label="Box this lap"><b>BOX</b><small></small></button>
+    <button id="talkBtn" class="talkfab" type="button" hidden aria-label="Team radio: hold and speak to your drivers" title="Hold and speak (or hold T)"><b>🎙</b><small>HOLD TO TALK</small></button>
+    <div id="talkSaid" class="talk-said" hidden aria-live="polite"></div>
+    <div id="stats" class="chips4" hidden></div>
+    <ol id="pitline" class="pitline" hidden aria-label="Pit stop">
+      <li>Box call</li><li>Pit entry</li><li>Stationary</li><li>Release</li><li>Back on track</li>
+    </ol>
+    <div class="chip sc scbar" id="hudSc" hidden></div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+    <div id="secTick" class="sec-tick" hidden aria-label="Sector times"></div>
+    <div id="coach" class="coach" hidden aria-live="polite"></div>
+    <div id="lesson" class="coach lesson" hidden aria-live="polite"></div>
+    <div id="lights" class="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  </main>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button type="button" id="grip" class="grip" aria-label="Open or close the panel"><i></i></button>
+    <button type="button" data-tab="wall" class="on"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M9.3 19V5M14.6 19v-7M20 19V8"/></svg>Strategy</button>
+    <button type="button" data-tab="order"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Timing</button>
+    <button type="button" data-tab="radio"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Radio <span id="radioDot" class="dot" hidden></span></button>
+    <button type="button" data-tab="eng" class="mob-only"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13v-1a7.5 7.5 0 0 1 15 0v1"/><rect x="3" y="12.5" width="4" height="6" rx="1.6"/><rect x="17" y="12.5" width="4" height="6" rx="1.6"/><path d="M19 18.5c0 2-2 3-4.5 3H12"/></svg>Engineer</button>
+    <button type="button" id="camBtn" class="mob-only" aria-label="Camera" aria-expanded="false"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.5L9 5h6l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</button>
+  </nav>
+  <aside id="wall" class="wall panel" aria-label="Pit wall">
+    <section id="engPane" class="eng-pane" aria-live="polite"></section>
+    <section id="carCard" class="card car-card"></section>
+    <section id="controls" class="controls"></section>
+    <section class="radio-wrap">
+      <div class="sub radio-head">Team radio <button type="button" id="voiceBtn" class="vbtn" aria-label="Change the radio voice">🎙 <span id="voiceName"></span></button></div>
+      <ol id="radio" class="radio"></ol>
+    </section>
+  </aside>
+</div>
+
+<!-- screens -->
+<div id="screen" class="screen" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

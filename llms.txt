@@ -1,6 +1,6 @@
 # Agent Grand Prix
 
-> Agent Grand Prix is a free racing management game that runs in the web browser, on desktop and on phones. Two AI drivers race for your team; you are the team principal and make the strategy calls. No download or account is needed: open https://agentgrandprix.com/ and race.
+> Agent Grand Prix is a free racing management game that runs in the web browser, on desktop and on phones. Two AI drivers race for your team; you are the team principal and make the strategy calls. No download or account is needed: open https://agentgrandprix.com/play and race.
 
 ## How it works
 
