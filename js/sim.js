@@ -10,7 +10,7 @@ import { rng, clamp } from './rng.js';
 import { COMPOUNDS, POINTS } from './data.js';
 import { driverPlan } from './track.js';
 import { STOPS, Stops, touch, LIFTOFF, SIZE } from './sky/stops.js';
-import { route } from './sky/route.js';
+import { route, rowOf } from './sky/route.js';
 import { carMods } from './carspec.js';
 
 export const DT = 0.05;
@@ -612,7 +612,7 @@ export class Race {
     this.safetyCar(dt);
 
     // order: a finished car keeps the distance at which it took the flag
-    for (const c of this.cars) c.key = c.dnf ? -1e9 + c.dist : c.finished ? (this.route ? this.route.mark(c.lapsDone) : c.lapsDone * L) + 0.5 - c.finishPos * 1e-3 : c.dist;
+    for (const c of this.cars) c.key = c.dnf ? -1e9 + c.dist : c.finished ? (this.route ? this.route.mark(c.lapsDone) : c.lapsDone * L) + 0.5 - c.finishPos * 1e-3 : this.route ? this.placing(c) : c.dist;
     this.order = this.cars.slice().sort((a, b) => b.key - a.key);
     const leader = this.order[0];
     this.order.forEach((c, k) => {
@@ -885,8 +885,17 @@ export class Race {
     if (k >= STOPS.length) return vt;
     const c = STOPS[k], left = this.route.slot(k, car.i) - car.dist;
     if (left > 0.05) return left < 400 ? Math.min(vt, Math.sqrt(2 * 13 * left) + 0.5) : vt;
-    car.swapN = k + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + this.r() * 0.5;
+    car.swapN = k + 1; car.swapAt = this.t; car.swapK = k; car.swapT = car.swapLen = c.sec + this.r() * 0.5;
     return 0;
+  }
+
+  // how far on a driver is for the running order. The berths are one behind the other, so near a change everybody is
+  // measured to their own berth, and at it by how much of the change is behind them: first in and first out is first.
+  placing(c) {
+    const n = c.swapN || 0, done = c.swapT > 0 ? n - c.swapT / c.swapLen : n, d = c.landed ? c.dist - this.route.jump : c.dist;
+    let off = 0;
+    for (let k = 0; k < STOPS.length; k++) off = Math.max(off, 1 - Math.abs(this.route.slot(k, c.i) - d) / 600);
+    return c.dist - rowOf(c.i) * off + done * 12;
   }
 
   // into the car: from here its distance counts from the start line of the road (js/sky/route.js)
@@ -907,7 +916,7 @@ export class Race {
     if (car.swapT > 0 || this.track.gap[i]) return 1e9;
     const near = this.aheadOf(car); let vt = 1e9; if (!near.length) return vt;
     const S = this.stops, calm = this.track.calm[i], gap = calm ? 0.9 : 0.4, reach = Math.min(75, car.v * car.v / 44 + 5), step = calm ? 3 : 4;
-    const rising = (p, o) => (o.swapT > 0 && STOPS[o.swapK].to === 2 && o.swapT <= LIFTOFF + 3.5 ? { ...p, lift: 9 } : p);
+    const rising = (p, o) => (o.swapT > 0 && STOPS[o.swapK].to === 2 && o.swapT <= LIFTOFF + 3.5 && !this.before(car, o) ? { ...p, lift: 9 } : p);
     for (let x = 0; x <= reach; x += x < 6 ? 1.5 : step) {
       const me = x ? S.place(car.i, car.dist + x, car.lat) : this.placeOf(car), t = x / Math.max(6, car.v);
       for (const [o, d] of near) {
@@ -921,7 +930,14 @@ export class Race {
     }
     return vt;
   }
+  // first in, first out: anybody who came in earlier, in a row behind on the same side, goes past before you pull out
+  queued(car) {
+    if (car.swapLen > STOPS[car.swapK].sec + 40) return false;
+    return this.cars.some((o) => !o.dnf && !o.pit && this.before(o, car) && o.dist - (o.landed ? this.route.jump : 0) < car.dist + 9);
+  }
+  before(o, car) { return o.i % 2 === car.i % 2 && rowOf(o.i) < rowOf(car.i) && o.swapN === car.swapN && o.swapAt < car.swapAt; }
   passing(car) {
+    if (this.queued(car)) return true;
     if (car.swapLen > STOPS[car.swapK].sec + 20) return false;
     return this.cars.some((o) => { if (o === car || o.pit || o.dnf || o.swapT > 0) return false; if (this.stops.kind(o.i, o.dist) !== STOPS[car.swapK].to) return false; const h = this.stops.H[car.swapK].B, L = this.track.legs[h.leg].N; let d = (this.route.s(h.leg, car.dist) - this.route.s(h.leg, o.dist)) % L; if (d < -L / 2) d += L; if (d > L / 2) d -= L; return d > -9 && d < (o.v < 1 ? 7.2 : 8 + o.v * 1.5); });
   }

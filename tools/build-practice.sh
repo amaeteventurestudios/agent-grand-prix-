@@ -20,8 +20,8 @@ const keep = (re) => (head.match(re) || []).join("\n");
 const out = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>2091 Practice Track</title>
-<meta name="description" content="A practice build: laps on the water, in the air and on the road in Detroit, 2091, 20 drivers, two drivers on your radio.">
+<title>Detroit Practice Track</title>
+<meta name="description" content="A practice build: laps on the water, in the air and on the road in Detroit, 20 drivers, two drivers on your radio.">
 <script>window.AGP_PRACTICE = true;</script>
 ${keep(/<link rel="(?:preconnect|stylesheet)"[^>]*>/g)}
 ${keep(/<style[\s\S]*?<\/style>/g)}

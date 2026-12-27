@@ -1,6 +1,7 @@
-// The practice page round the 2091 track: a small start screen and your team's colours. Only loaded with
+// The practice page round the Detroit skyway track: a small start screen and your team's colours. Only loaded with
 // ?practice (js/main.js).
 export { SkyWorld } from './skyworld.js';
+export { show } from './watch.js';
 import { DEFAULT_TEAM } from '../game.js';
 import { BOATS } from './venue.js';
 import { route, SHARE, SETS } from './route.js';
@@ -12,7 +13,7 @@ export const TEAM = { ...DEFAULT_TEAM, c1: '#7a1420', c2: '#17181b', glow: '#fff
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let set = 1;
 
-export function home({ show, hide, team, venue, start }) {
+export function home({ show, team, venue, start, watch }) {
   const time = (n) => { const m = Math.round(route(skyTrack(venue), n * 7).time / 60); return m < 60 ? `about ${m} min` : `about ${Math.floor(m / 60)} h ${String(Math.round(m % 60 / 5) * 5).padStart(2, '0')}`; };
   const names = { 1: 'Short', 5: 'Half', 10: 'Full race' };
   const sh = show(`
@@ -29,11 +30,6 @@ export function home({ show, hide, team, venue, start }) {
     const l = e.target.closest('[data-set]'), b = e.target.closest('[data-sky]');
     if (l) { set = +l.dataset.set; sh.querySelectorAll('[data-set]').forEach((x) => x.classList.toggle('on', x === l)); }
     if (b?.dataset.sky === 'go') start(set * 7);
-    if (b?.dataset.sky === 'watch') {
-      hide();
-      const back = Object.assign(document.createElement('button'), { className: 'chip sky-back', type: 'button', textContent: '← Start screen' });
-      back.onclick = () => { back.remove(); home({ show, hide, team, venue, start }); };
-      document.querySelector('#stage').append(back);
-    }
+    if (b?.dataset.sky === 'watch') watch();
   };
 }
