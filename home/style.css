@@ -207,7 +207,8 @@ html:not(.js) .globe { display: none; }
 
 .seven { margin: clamp(3.5rem, 6vw, 6rem) 0 2.25rem; padding-inline: var(--gut); font-size: clamp(2.25rem, 3.6vw, 3.5rem); }
 .books { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.75rem; width: min(100% - var(--gut) * 2, 70rem); margin: 0 auto 2.75rem; perspective: 90rem; }
-.books li { flex: 0 0 calc((100% - 5.25rem) / 4); min-width: 0; }
+.books li { position: relative; flex: 0 0 calc((100% - 5.25rem) / 4); min-width: 0; }
+.books span { position: absolute; inset: auto 0 1.25rem; width: max-content; max-width: 90%; margin: auto; padding: .4rem .8rem; border-radius: 4px; background: var(--night-88); font-size: .9375rem; pointer-events: none; }
 .books img { width: 100%; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
 /* the books are dealt out from the middle of the table */
 .js .books:not(.seen) li { opacity: 0; transform: translateY(5rem) rotateX(-28deg) scale(.86); }
