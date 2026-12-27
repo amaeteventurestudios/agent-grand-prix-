@@ -19,13 +19,13 @@ export class Air {
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; scene.add(this.mesh);
   }
-  puff(x, v, size, life, a = 0.8) { const p = this.p[this.k++ % this.cap]; p.x.copy(x); p.v.copy(v); p.s = size; p.life = life; p.age = 0; p.a = a; p.r = Math.random() * 6.28; }
+  puff(x, v, size, life, a = 0.8, fall = 0) { const p = this.p[this.k++ % this.cap]; p.x.copy(x); p.v.copy(v); p.s = size; p.life = life; p.age = 0; p.a = a; p.r = Math.random() * 6.28; p.g = fall; }
   update(dt) {
     let n = 0;
     for (const p of this.p) {
       if (p.age >= p.life) continue;
       p.age += dt; if (p.age >= p.life) continue;
-      p.v.multiplyScalar(Math.exp(-dt * 1.5)); p.x.addScaledVector(p.v, dt); const t = p.age / p.life;
+      p.v.multiplyScalar(Math.exp(-dt * 1.5)); p.v.y -= (p.g || 0) * dt; p.x.addScaledVector(p.v, dt); const t = p.age / p.life;
       this.at.setXYZW(n, p.x.x, p.x.y, p.x.z, p.s * (0.45 + 2.3 * Math.sqrt(t))); this.al.setXY(n++, p.a * Math.min(1, t * 12) * (1 - t) ** 1.4, p.r + t * 0.8);
     }
     this.mesh.geometry.instanceCount = n; this.mesh.visible = n > 0; this.at.needsUpdate = this.al.needsUpdate = true;

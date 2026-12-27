@@ -58,11 +58,24 @@ function parse(root, id) {
           part.pre = new THREE.Matrix4().makeTranslation(-hub.x, -hub.y, -hub.z).multiply(local);
         }
         parts.push(part);
+        if (SCREWS[id] && !glass) splitScrew(part, parts, SCREWS[id]);
       } else if (o.name.startsWith('cam_')) cams[o.name.slice(4)] = o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
     });
     lods.push(parts);
   }
   return { id, lods, cams };
+}
+
+// A boat's propeller is part of its hull mesh: take the triangles round its hub out into a part of their own, so that it
+// can turn. at: the hub; r, l: how far it reaches, across and along; grow: drawn a little larger, to be seen at speed
+const SCREWS = { skiff: { at: [-3.54, 0.345, 0], r: 0.135, l: 0.075, grow: 2.1 } };
+function splitScrew(part, parts, { at, r, l, grow }) {
+  const g = part.geo, p = g.attributes.position, ix = g.index.array, v = new THREE.Vector3(), own = [], rest = [];
+  const inside = (i) => { v.fromBufferAttribute(p, i).applyMatrix4(part.local); return Math.abs(v.x - at[0]) < l && Math.hypot(v.y - at[1], v.z - at[2]) < r; };
+  for (let t = 0; t < ix.length; t += 3) (inside(ix[t]) && inside(ix[t + 1]) && inside(ix[t + 2]) ? own : rest).push(ix[t], ix[t + 1], ix[t + 2]);
+  if (!own.length) return;
+  const cut = (list) => { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(list); return q; }, hub = new THREE.Vector3(...at);
+  part.geo = cut(rest); parts.push({ geo: cut(own), local: part.local, wheel: null, glass: false, prop: 0, screw: true, hub, pre: new THREE.Matrix4().makeScale(1.3, grow, grow).multiply(new THREE.Matrix4().makeTranslation(-hub.x, -hub.y, -hub.z)).multiply(part.local) });
 }
 
 // the driver's helmet is part of the body mesh: find it (the loose piece of the right size sitting in
@@ -246,6 +259,8 @@ export class Fleet {
           if (p.wheel[0] === 'F') R.premultiply(Y.makeRotationY(st.steer));
           M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R).multiply(p.pre);
           im.setMatrixAt(i, M.premultiply(W));
+        } else if (p.screw) {
+          M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R.makeRotationX(st.spin * 2)).multiply(p.pre); im.setMatrixAt(i, M.premultiply(W));
         } else if (p.prop) {
           M.makeTranslation(p.hub.x, p.hub.y, p.hub.z).multiply(R.makeRotationY(p.prop * (st.turn || 0))).multiply(p.pre);
           im.setMatrixAt(i, M.premultiply(W));
