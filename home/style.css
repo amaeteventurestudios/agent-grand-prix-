@@ -206,6 +206,14 @@ html:not(.js) .globe { display: none; }
 .story .in > p:not(.note) { font-size: 1.25rem; }
 
 .seven { margin: clamp(3.5rem, 6vw, 6rem) 0 2.25rem; padding-inline: var(--gut); font-size: clamp(2.25rem, 3.6vw, 3.5rem); }
+/* the four people in the garage */
+.crew { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem 1.5rem; width: min(100% - var(--gut) * 2, 76rem); margin: 4.5rem auto 7rem; }
+.crew img { width: 100%; border-radius: 4px; }
+.crew h3 { margin: 1.25rem 0 .5rem; font-size: 2rem; }
+.crew p { max-width: 16em; margin-inline: auto; color: var(--ink-2); text-wrap: balance; }
+.js .crew li { transition: opacity .6s, transform .9s cubic-bezier(.16, 1, .3, 1); }
+.js .crew li:nth-child(2) { transition-delay: 90ms; } .js .crew li:nth-child(3) { transition-delay: 180ms; } .js .crew li:nth-child(4) { transition-delay: 270ms; }
+.js .crew:not(.seen) li { opacity: 0; transform: translateY(3rem); }
 /* the free prequel */
 .prequel { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 27rem); align-items: center; justify-content: center; gap: clamp(2rem, 5vw, 5rem); width: min(100% - var(--gut) * 2, var(--wide)); margin: 4rem auto 6rem; }
 .prequel img { width: 100%; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
@@ -318,7 +326,7 @@ footer a:not(.btn):hover { text-decoration-color: var(--ink); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .js .rivals li:not(.seen) > div { transform: none; }
-  .js .books:not(.seen) li, .js .giant:not(.seen) i { opacity: 1; transform: none; }
+  .js .books:not(.seen) li, .js .giant:not(.seen) i, .js .crew:not(.seen) li { opacity: 1; transform: none; }
   .js .wake .lit { opacity: 1; }
 }
 
@@ -338,6 +346,8 @@ footer a:not(.btn):hover { text-decoration-color: var(--ink); }
 .read article hr { width: 4rem; height: 1px; margin: 3rem auto; border: 0; background: var(--line); }
 .after { padding: 8rem 0 6rem; }
 @media (max-width: 800px) {
+  .crew { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.25rem 1rem; width: calc(100% - 2.5rem); margin: 3rem auto 4.5rem; }
+  .crew h3 { font-size: 1.75rem; }
   .prequel, .opening { grid-template-columns: minmax(0, 17rem); gap: 2.25rem; }
   .prequel > div, .opening > div { width: calc(100vw - 2.5rem); justify-self: center; }
   .read main { padding-top: 6rem; }

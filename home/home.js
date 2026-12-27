@@ -89,8 +89,8 @@ $$('video[data-src]').forEach((v) => seen.observe(v));
 // teams drive in and the car at the foot of the page wakes up when they come on screen
 const arrive = new IntersectionObserver((list) => list.forEach(({ target, isIntersecting }) => {
   if (isIntersecting) { target.classList.add('seen'); arrive.unobserve(target); }
-}), { threshold: .35 });
-$$('.rivals li, .books, .wake, .giant').forEach((el) => arrive.observe(el));
+}), { threshold: .2 });
+$$('.rivals li, .crew, .books, .wake, .giant').forEach((el) => arrive.observe(el));
 
 // a helper for the moving parts below: draw(ms since last) while the element is on screen
 export function whileSeen(el, draw) {
