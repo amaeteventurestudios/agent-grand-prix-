@@ -10,7 +10,7 @@ import { rng, clamp } from './rng.js';
 import { COMPOUNDS, POINTS } from './data.js';
 import { driverPlan } from './track.js';
 import { STOPS, Stops, touch, LIFTOFF, SIZE } from './sky/stops.js';
-import { slotOf } from './sky/skytrack.js';
+import { route } from './sky/route.js';
 import { carMods } from './carspec.js';
 
 export const DT = 0.05;
@@ -120,7 +120,10 @@ export class Race {
   // opts: track, venue, seed, laps, grid (entries in grid order), weather
   constructor(opts) {
     Object.assign(this, { track: opts.track, venue: opts.venue, seed: opts.seed, laps: opts.laps });
-    this.life = tyreLife(opts.laps);
+    // the raised track is three loops, one after the other (js/sky/route.js); its tyres only do the laps on the road
+    if (this.track.legs) { this.route = route(this.track, opts.laps); this.laps = this.route.laps; this.stops = new Stops(this.track, this.route); }
+    this.roadLaps = this.route ? this.route.count[2] : this.laps;
+    this.life = tyreLife(this.roadLaps);
     this.carW = opts.track.sky ? 3.5 : CAR_W;     // on the raised track there is always daylight between two cars
     // stage (Racing Academy only): { calm: no failures, cues: [{ t, sc: 'SC' | 'VSC' }] }
     this.stage = opts.stage ? { ...opts.stage, cues: (opts.stage.cues || []).map((q) => ({ ...q })) } : null;
@@ -160,7 +163,9 @@ export class Race {
         spec: e.car ? carMods(e.car, e.setup, T) : null, dna: e.dna || null, dnaHash: e.dna ? e.dna.hash : null, sv: null, lastTurn: -1, pressT: 0,
         tele: { lockups: 0, wides: 0, spins: 0, att: 0, contacts: 0, mistakes: 0, wearSum: 0, dist: 0 },
       };
-      car.sv = driverPlan(T, car.dna, car.spec).v;
+      const own = driverPlan(T, car.dna, car.spec); car.sv = own.v;
+      // over water and through the air a driver is as quick, against the others, as on the road
+      if (this.route) { const f = T.lapTime / own.lapTime; car.sv = T.v.map((v, n) => (n < T.N ? own.v[n] : v * f)); }
       car.latT = car.lat; car.prevDist = car.dist; car.prevLat = car.lat;
       car.plan = this.planStops(car);
       // the plan you accepted in the pre-race briefing replaces the engineer's own (js/briefing.js)
@@ -178,13 +183,33 @@ export class Race {
     return ev;
   }
 
-  leaderLap() { const l = this.order[0]; return l ? clamp(Math.floor(l.dist / this.track.L) + 1, 1, this.laps) : 1; }
-  lapOf(car) { return clamp(Math.floor(car.dist / this.track.L) + 1, 1, this.laps); }
-  lapsLeft(car) { return this.laps - Math.max(0, Math.floor(car.dist / this.track.L)); }
+  // Laps and places on the lap. On the raised track the loops differ in length, so everything asks here.
+  lapN(dist) { return this.route ? this.route.done(dist) : Math.floor(dist / this.track.L); }
+  legOf(car) { return car.swapT > 0 ? this.stops.H[car.swapK][this.placeOf(car).p?.inB ? 'B' : 'A'].leg : this.route.leg(car.i, car.dist); }
+  onRoad(car) { return !this.route || (this.legOf(car) === 2 && !(car.swapT > 0)); }
+  loopL(car) { return this.route ? this.track.legs[this.legOf(car)].N : this.track.L; }
+  // the metre of the lap a car is at, as the track's arrays number it
+  at(car) { const L = this.track.L; if (!this.route) return ((car.dist % L) + L) % L; const k = this.legOf(car); return this.track.base[k] + this.route.s(k, car.dist) % this.track.legs[k].N; }
+  // how far b is ahead of a on the same loop (less than nothing when it is behind); far away when they are on different ones
+  rel(a, b) {
+    if (!this.route) { const L = this.track.L; let d = (b.dist - a.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; }
+    const k = this.legOf(a); if (k !== this.legOf(b)) return 1e9;
+    const L = this.track.legs[k].N; let d = (this.route.s(k, b.dist) - this.route.s(k, a.dist)) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d;
+  }
+  // the same, always counted forward round the lap: how far on b is
+  fwd(a, b) { if (this.route) { const d = this.rel(a, b); return d < 0 ? 1e9 : d; } const d = this.at(b) - this.at(a); return d < 0 ? d + this.track.L : d; }
+  // near a change of machine, where everyone has their own lane
+  docked(car) { if (!this.route) return false; if (car.swapT > 0) return true; const n = car.swapN || 0, R = this.route; return (n < 2 && car.dist > R.slot(n, car.i) - 620) || (n > 0 && car.dist < R.slot(n - 1, car.i) + (n > 1 ? R.jump : 0) + 420); }
+  // seconds to the flag at the pace of the last lap
+  timeLeft(car, pace) { return this.route ? this.route.left(car.dist) : Math.max(0, (this.laps * this.track.L - car.dist) / this.track.L * pace); }
+
+  leaderLap() { const l = this.order[0]; return l ? clamp(this.lapN(l.dist) + 1, 1, this.laps) : 1; }
+  lapOf(car) { return clamp(this.lapN(car.dist) + 1, 1, this.laps); }
+  lapsLeft(car) { return this.laps - Math.max(0, this.lapN(car.dist)); }
 
   // The dry plan: which lap to stop and what to fit.
   planStops(car) {
-    const laps = this.laps, c = car.tyre.c, wm = this.venue.wear || 1, b = car.traits.brain;
+    const laps = this.roadLaps, c = car.tyre.c, wm = this.venue.wear || 1, b = car.traits.brain;
     if (!isDry(c)) return { lap: null, next: null };
     const life = LIFE[c] * this.life / wm, k = this.life;
     let lap = Math.round(Math.min(life * (0.72 + 0.12 * b), laps * (c === 'S' ? 0.42 : c === 'M' ? 0.55 : 0.68)));
@@ -192,7 +217,7 @@ export class Race {
     const rem = laps - lap;
     let next = rem <= LIFE.S * k / wm * 0.85 ? 'S' : rem <= LIFE.M * k / wm * 0.85 ? 'M' : 'H';
     if (next === c) next = c === 'S' ? 'M' : c === 'M' ? (rem <= LIFE.S * k / wm * 0.95 ? 'S' : 'H') : 'M';
-    return { lap, next };
+    return { lap: lap + this.laps - this.roadLaps, next };
   }
 
   // Who may command a car. Your cars in Team Principal mode answer to you alone: the engineer only
@@ -238,7 +263,7 @@ export class Race {
     const m = this.mate(car); if (!m) return;
     if (order === 'swap') {
       const [front, back] = car.dist >= m.dist ? [car, m] : [m, car];
-      if (front.dnf || back.dnf || front.pit || back.pit || front.dist - back.dist > this.track.L * 0.08) return false;
+      if (front.dnf || back.dnf || front.pit || back.pit || front.dist - back.dist > this.track.L * 0.08 || (this.route && this.legOf(front) !== this.legOf(back))) return false;
       const obey = front.dna ? front.dna.obey : 1;
       front.letBy = { id: back.id, t: 30, wait: 4 * Math.max(0, 1 - obey), slow: 0.94 - 0.03 * Math.max(0, obey - 1) };
       this.emit('order', `Team orders: ${front.code} lets ${back.code} through.`, front, { other: back.id });
@@ -275,7 +300,7 @@ export class Race {
     const active = this.cars.filter((c) => !c.dnf);
     for (const car of active) {
       car.prevDist = car.dist; car.prevLat = car.lat; car.prevNudge = car.nudge || 0; car.v0 = car.v;
-      const s = ((car.dist % L) + L) % L, i = Math.floor(s);
+      const i = Math.floor(this.at(car)), road = this.onRoad(car);
       if (this.t < car.react) { continue; }
       let grip = tyreGrip(car.tyre.c, car.tyre.wear, w) * (this.venue.grip || 1);
       if (car.tyre.fresh < 700) grip *= 0.975 + 0.025 * (car.tyre.fresh / 700);
@@ -292,11 +317,12 @@ export class Race {
       if (isDry(car.tyre.c)) grip *= 1 - 0.12 * car.cold - 0.25 * car.hot;
       // dirty air: right behind another car in a corner there is less downforce
       grip *= 1 - 0.035 * dirty;
+      if (!road) grip = 1 - 0.09 * w;            // no tyres: a little slower in the rain
       const wetSkill = 1 - (1 - car.traits.wet) * 0.03 * w;
       const str = T.straight[i];
       let f = 1 - (1 - Math.sqrt(grip)) * (str ? 0.4 : 1);
       f *= car.speedMul * wetSkill * car.wobble;
-      f *= 1 + 0.015 * clamp(car.dist / (this.laps * L), 0, 1); // fuel burn
+      f *= 1 + 0.015 * clamp(car.dist / (this.route ? this.route.end : this.laps * L), 0, 1); // fuel burn
       if (car.pace === 'push') f *= 1.008; else if (car.pace === 'save') f *= 0.99;
       if (car.battle === 'defend') f *= 0.998;
       const d = car.dna;
@@ -328,21 +354,19 @@ export class Race {
       if (car.failing) vt = Math.min(vt, car.failing.v);
       if (this.sc && !car.finished) vt = Math.min(vt, this.scLimit(car, i));
       if (T.sky && T.gap[i]) vt = Math.max(vt, car.v);   // in the air nobody brakes
-      else if (T.sky && (T.hold[i] || T.gap[(i + 90) % T.N])) vt = Math.max(vt, 40);   // nobody stops upside down or on the ramp
+      else if (T.sky && (T.hold[i] || (road && T.gap[(i + 90) % T.N]))) vt = Math.max(vt, 40);   // nobody stops upside down or on the ramp
       else if (T.sky && T.mode[i] === 2) vt = Math.max(vt, Math.min(70, car.sv[i]));
       car._vt = vt;
     }
 
     // racing: slipstream, following, overtaking, lapped cars
-    const docked = (c) => T.dock && T.dock[Math.floor(((c.dist % L) + L) % L)];   // stopping to change machine: everyone has their own lane
-    const onTrack = active.filter((c) => !c.pit && !c.finished && this.t >= c.react && !docked(c));
+    const onTrack = active.filter((c) => !c.pit && !c.finished && this.t >= c.react && !this.docked(c));
     for (const car of onTrack) {
-      const s = ((car.dist % L) + L) % L, i = Math.floor(s);
+      const i = Math.floor(this.at(car));
       let ahead = null, dS = 1e9;
       for (const o of onTrack) {
         if (o === car) continue;
-        const os = ((o.dist % L) + L) % L;
-        let d = os - s; if (d < 0) d += L;
+        const d = this.fwd(car, o);
         if (d < dS && d < 60) { dS = d; ahead = o; }
       }
       car.ahead = ahead; car.dS = dS;
@@ -375,7 +399,7 @@ export class Race {
         }
       }
       if (dS < 22 && sameLine) {
-        const lapped = ahead.dist + L * 0.5 < car.dist;
+        const lapped = ahead.dist + this.loopL(car) * 0.5 < car.dist;
         if (lapped) {
           ahead.yieldT = 3; ahead.yieldSide = car.lat > 0 ? -1 : 1;
         } else if (ahead.letBy && ahead.letBy.id === car.id && !(ahead.letBy.wait > 0) && !car.pass && !ahead.pass && !this.sc && dS < 16) {
@@ -425,7 +449,7 @@ export class Race {
       let line = null, dL = 1e9;
       for (const o of onTrack) {
         if (o === car || Math.abs(o.lat - car.lat) >= this.carW) continue;
-        let d = ((o.dist % L) + L) % L - s; if (d < 0) d += L;
+        const d = this.fwd(car, o);
         if (d < dL && d < 120) { dL = d; line = o; }
       }
       if (line && dL > CAR_L * 0.5 && car.v > line.v && !(line.pass && line.pass.id === car.id && dL < CAR_L)) {
@@ -453,14 +477,14 @@ export class Race {
       if (o.hold && o.hold.by === car.id) o.hold.t = Math.max(o.hold.t, 0.5);   // it keeps its line until the move is done
       if (car.pass.abort) {
         // backing off to tuck in behind: once it's behind, the move is over (a car already ahead never slows for one behind)
-        let d = (o.dist - car.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
-        if (d < 0) car.pass = null; else car._vt = Math.min(car._vt, o.v * 0.93);
+        const d = this.rel(car, o);
+        if (d < 0 || d > 1e8) car.pass = null; else car._vt = Math.min(car._vt, o.v * 0.93);
         continue;
       }
       // a boosted move, once it has pulled out of the other car's line, simply goes past
       if (car.pass.boost && car.boostT > 0 && Math.abs(car.lat - o.lat) >= this.carW) car._vt = Math.max(car._vt, o.v * 1.05 + 2.5);
       if (Math.abs(car.lat - o.lat) >= this.carW) {
-        const str = T.straight[Math.floor(((car.dist % L) + L) % L)];
+        const str = T.straight[Math.floor(this.at(car))];
         car._vt *= 1 + (str ? 0.03 : 0.015) + (car.battle === 'attack' ? 0.01 : 0) + (car.ersMode === 'deploy' && car.ers > 0 ? 0.03 : 0);
       }
       // the run never takes it through a car further up its new line (braked for above)
@@ -470,10 +494,10 @@ export class Race {
     // integrate
     for (const car of active) {
       if (this.t < car.react) continue;
-      const s0 = ((car.dist % L) + L) % L, i = Math.floor(s0);
+      const s0 = this.at(car), i = Math.floor(s0), road = this.onRoad(car);
       let vt = car._vt;
       // a car coming in brakes for the pit entry on the way to the line
-      if (!car.pit && car.pitReq && !car.finished && car.dist > 0) {
+      if (!car.pit && car.pitReq && !car.finished && car.dist > 0 && road) {
         let rel = s0; if (rel > L / 2) rel -= L;
         const toEntry = T.pit.inS - rel;
         if (toEntry > 0 && toEntry < 250) vt = Math.min(vt, 44 + Math.sqrt(2 * 24 * toEntry));
@@ -482,6 +506,8 @@ export class Race {
       }
       // pit lane
       if (car.pit) vt = this.pitLane(car, vt, s0);
+      // out of the pits with a car alongside: ease off and tuck in behind it before the pit exit runs out
+      if (car.boxed) vt = Math.min(vt, car.v - 4);
       if (car.stopT > 0) {
         car.stopT -= dt; car.v = 0;
         // the crew holds the car until the fast lane behind it is clear (no unsafe release)
@@ -499,10 +525,10 @@ export class Race {
       car.v = Math.max(0, car.v);
       const wasGap = T.sky && T.gap[i];
       car.dist += car.v * dt;
-      if (T.sky) this.jump(car, wasGap, T.gap[Math.floor(((car.dist % L) + L) % L)]);
-      car.tyre.fresh += car.v * dt;
+      if (T.sky) this.jump(car, wasGap, T.gap[Math.floor(this.at(car))]);
+      if (road) car.tyre.fresh += car.v * dt;
       // tyre wear
-      let wr = car.v * dt / (LIFE[car.tyre.c] * this.life * L) * this.wearMul;
+      let wr = !road ? 0 : car.v * dt / (LIFE[car.tyre.c] * this.life * L) * this.wearMul;
       if (car.pace === 'push') wr *= 1.5; else if (car.pace === 'save') wr *= 0.65;
       if (car.battle === 'attack') wr *= 1.1;
       wr *= 1.25 - 0.45 * car.traits.tyre;
@@ -522,7 +548,7 @@ export class Race {
         const room = T.half - 1.6;
         car.pass.lane = clamp(o.lat + car.pass.side * this.carW * 1.18, -room, room);
         latT = car.pass.lane;
-        const os = ((o.dist % L) + L) % L; let d = s0 - os; if (d < -L / 2) d += L; if (d > L / 2) d -= L;
+        let d = this.route ? -this.rel(car, o) : s0 - this.at(o); if (!this.route) { if (d < -L / 2) d += L; if (d > L / 2) d -= L; }
         if (!car.pass.contactChecked && Math.abs(d) < 2 && !o.pit && !o.dnf) {
           car.pass.contactChecked = true;
           const pc = 0.012 * (car.battle === 'attack' ? 1.6 : 1) * (o.battle === 'defend' ? 1.5 : 1) * (1 + 3 * w) * (this.venue.street ? 1.6 : 1)
@@ -532,7 +558,7 @@ export class Race {
         // out of time and still alongside: back off and tuck in behind rather than turn in on it
         if (car.pass && car.pass.t <= 0 && !car.pass.abort && d > -CAR_L && d <= CAR_L + 2.5 && !o.pit && !o.dnf) car.pass.abort = true;
         if (car.pass && car.pass.abort && d > -CAR_L - 1 && car.pass.t > -6) { /* keep the lane until clear behind */ }
-        else if (car.pass && (d > CAR_L + 2.5 || car.pass.t <= 0 || o.pit || o.dnf)) {
+        else if (car.pass && (d > CAR_L + 2.5 || d < -1e8 || car.pass.t <= 0 || o.pit || o.dnf)) {
           if (d > 0 && d < L / 2 && !o.pit && !o.dnf && !o.finished) this.overtook(car, o);
           if (o.hold && o.hold.by === car.id) o.hold = null;
           car.pass = null;
@@ -549,11 +575,14 @@ export class Race {
       if (car.pit) latT = car.pitLat;   // a car that takes the flag in the pit lane stays in it
       // (in the pit lane a car only moves across as fast as it rolls forward: it steers, it never crabs)
       const rate = car.pit ? (car.pit.path ? 0.6 + car.v * 1.2 : Math.min(Math.abs(latT - car.lat) > 7 ? 12 : 9, 1.6 + car.v * 0.45, 0.15 + car.v * 0.55)) : car.offT > 0 || car.failing ? 6 : car.pass ? 3.6 : 2.6;
-      const nl = car.lat + clamp(latT - car.lat, -rate * dt, rate * dt);
+      const join = T.sky && !car.pit && !car.failing && !(car.offT > 0) && Math.abs(car.lat) > T.half - 1.6 && road && !this.docked(car);
+      const step = (join ? 7 : rate) * dt, nl = car.lat + clamp(latT - car.lat, -step, step);
       // in the pit lane, never slide sideways into a car alongside: wait for it to pass
       // on track too: never slide sideways into a car alongside (a spinning or crashing car aside)
       if (!car.pit) {
-        if (car.offT > 0 || car.failing || !this.sideBlocked(car, nl)) car.lat = nl;
+        const clear = car.offT > 0 || car.failing || !this.sideBlocked(car, nl);
+        car.boxed = join && !clear;
+        if (clear) car.lat = nl;
         // a boosted move boxed in on one side tries the other
         else if (car.pass && car.pass.boost && (car.pass.stuck = (car.pass.stuck || 0) + dt) > 0.8) { car.pass.side = -car.pass.side; car.pass.stuck = 0; }
       }
@@ -566,14 +595,14 @@ export class Race {
       if (car.dna) {
         const n = T.turnAt[i];
         if (n < 0) car.lastTurn = -1;
-        else if (n !== car.lastTurn) { car.lastTurn = n; if (!car.pit && !car.finished && car.mistakeT <= 0 && car.dist > 0 && !this.sc) this.dnaCorner(car, n, w); }
+        else if (n !== car.lastTurn) { car.lastTurn = n; if (!car.pit && !car.finished && car.mistakeT <= 0 && car.dist > 0 && !this.sc) road && this.dnaCorner(car, n, w); }
       }
       if (!car.pit && !car.finished && !car.failing && car.dist > 0 && !(this.stage && this.stage.calm)) this.reliability(car, dt);
       // pit entry
-      const s1 = ((car.dist % L) + L) % L;
+      const s1 = this.at(car);
       const pin = ((T.pit.inS % L) + L) % L;
       const crossed = (a, b, x) => (a <= b ? a < x && b >= x : x > a || x <= b);
-      if (!car.pit && car.pitReq && car.dist > 0 && !car.finished && crossed(s0, s1, pin)) this.enterPit(car);
+      if (!car.pit && car.pitReq && car.dist > 0 && road && !car.finished && crossed(s0, s1, pin)) this.enterPit(car);
       // laps and timing
       this.timing(car);
     }
@@ -583,24 +612,25 @@ export class Race {
     this.safetyCar(dt);
 
     // order: a finished car keeps the distance at which it took the flag
-    for (const c of this.cars) c.key = c.dnf ? -1e9 + c.dist : c.finished ? c.lapsDone * L + 0.5 - c.finishPos * 1e-3 : c.dist;
+    for (const c of this.cars) c.key = c.dnf ? -1e9 + c.dist : c.finished ? (this.route ? this.route.mark(c.lapsDone) : c.lapsDone * L) + 0.5 - c.finishPos * 1e-3 : c.dist;
     this.order = this.cars.slice().sort((a, b) => b.key - a.key);
     const leader = this.order[0];
     this.order.forEach((c, k) => {
       c.pos = k + 1;
-      c.lapsDown = c.dnf ? 0 : Math.max(0, Math.floor((leader.key - c.key) / L));
+      c.lapsDown = c.dnf ? 0 : Math.max(0, Math.floor((leader.key - c.key) / this.loopL(c)));
       c.interval = k === 0 ? 0 : c.gap - this.order[k - 1].gap;
     });
     // finish
     if (this.flag) {
       const running = this.cars.filter((c) => !c.finished && !c.dnf);
-      if (running.length === 0 || this.t - this.flagT > 50) this.end();
+      if (running.length === 0 || this.t - this.flagT > (this.route ? T.lapTime * 1.3 : 50)) this.end();
     }
   }
 
   timing(car) {
-    const L = this.track.L;
-    const lp = Math.floor(car.prevDist / L), ln = Math.floor(car.dist / L);
+    const lp = this.lapN(car.prevDist), ln = this.lapN(car.dist);
+    // on the raised track only whole laps of the road count for the fastest lap
+    const fair = this.route ? ln > this.laps - this.roadLaps + 1 : ln >= 2;
     const loop = Math.floor(car.dist / LOOP);
     if (loop > car.loop) {
       car.loop = loop;
@@ -613,11 +643,11 @@ export class Race {
       car.lapsDone = ln;
       // a lap-by-lap record for the race report (read only; nothing in the race depends on it)
       car.trace.push({ lap: ln, at: this.t, pos: car.pos, tyre: car.tyre.c, wear: car.tyre.wear });
-      car.tyre.laps++;
+      if (this.onRoad(car)) car.tyre.laps++;
       if (ln >= 2 || true) {
         car.lastLap = lapT;
-        if (ln >= 2 && lapT < car.best) car.best = lapT;
-        if (ln >= 2 && lapT < this.fastest.time && !car.finished) {
+        if (fair && lapT < car.best) car.best = lapT;
+        if (fair && lapT < this.fastest.time && !car.finished) {
           const first = this.fastest.car === null;
           this.fastest = { time: lapT, car: car.id };
           if (!first && (car.player || this.lapOf(car) > this.laps / 2)) this.emit('fastest', `Fastest lap: ${car.code}, ${fmtLap(lapT)}`, car);
@@ -725,20 +755,18 @@ export class Race {
   // waiting only cars alongside or ahead count, so two cars side by side can never block each other
   // (the one further back gives way). A car just released has the fast lane: the crew checked it was clear
   sideBlocked(car, lat) {
-    const L = this.track.L;
     for (const o of this.cars) {
       if (o === car || o.pit || o.dnf || o.finished || o.dist <= 0) continue;
-      let d = (o.dist - car.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
+      const d = this.rel(car, o);
       if (Math.abs(d) < CAR_L + 0.5 && Math.abs(o.lat - lat) < this.carW && Math.abs(o.lat - lat) < Math.abs(o.lat - car.lat)) return true;
     }
     return false;
   }
   pitBeside(car, lat) {
-    const L = this.track.L;
     if (car.pit.knot > 4) return false;
     for (const o of this.cars) {
       if (o === car || o.dnf || o.finished || o.dist <= 0) continue;
-      let d = (o.dist - car.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
+      const d = this.rel(car, o);
       if (d > (car.pit.blk > 1 || car.pit.phase === 'out' ? -2.5 : -CAR_L - 0.4) && d < CAR_L + 0.4 && Math.abs(o.lat - lat) < this.carW + 0.2 && Math.abs(o.lat - lat) < Math.abs(o.lat - car.lat)) return true;
     }
     return false;
@@ -790,7 +818,7 @@ export class Race {
     const exitS = ((P.outS % L) + L) % L;
     let best = null;
     for (const o of this.cars) {
-      if (o === car || o.pit || o.dnf || o.finished) continue;
+      if (o === car || o.pit || o.dnf || o.finished || !this.onRoad(o)) continue;
       const os = ((o.dist % L) + L) % L; let d = exitS - os; if (d < 0) d += L;
       if (d > 900) continue;
       const tO = d / Math.max(o.v, 35), dt = tO - tC;
@@ -847,19 +875,22 @@ export class Race {
   // the raised track's stops: brake to your space, stand still while the driver changes machine, and go. swapN
   // counts the changes a driver has made; swapT is the time left in this one (js/sky/stops.js draws it)
   changeOver(car, vt, dt) {
-    const T = this.track;
     if (car.swapT > 0) {
       // nobody pulls out, or takes off, in front of somebody already coming past
       const c = STOPS[car.swapK], hold = c.to === 2 ? LIFTOFF : dt, wait = car.swapT >= hold && car.swapT - dt < hold && this.passing(car);
       if (!wait) car.swapT -= dt; else { car.swapLen += dt; car.swapT = Math.max(car.swapT, hold); }
       return 0;
     }
-    const n = car.swapN || 0, k = n % STOPS.length, c = STOPS[k];
-    const left = Math.floor(n / STOPS.length) * T.L + slotOf(T.stops[c.id], car.i) - car.dist;
+    const k = car.swapN || 0; if (car.swapT <= 0 && k === STOPS.length && !car.landed) { car.landed = true; this.toRoad(car); }
+    if (k >= STOPS.length) return vt;
+    const c = STOPS[k], left = this.route.slot(k, car.i) - car.dist;
     if (left > 0.05) return left < 400 ? Math.min(vt, Math.sqrt(2 * 13 * left) + 0.5) : vt;
-    car.swapN = n + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + this.r() * 0.5;
+    car.swapN = k + 1; car.swapK = k; car.swapT = car.swapLen = c.sec + this.r() * 0.5;
     return 0;
   }
+
+  // into the car: from here its distance counts from the start line of the road (js/sky/route.js)
+  toRoad(car) { const j = this.route.jump; car.dist += j; car.prevDist += j; car.placeT = -1; }
 
   // where each machine really is on the water, in the air and at the stops, worked out once a step
   placeOf(car) {
@@ -867,14 +898,13 @@ export class Race {
     return car.place;
   }
   aheadOf(car) {   // the others within reach in front, with how far ahead each one is
-    const L = this.track.L, out = [];
-    for (const o of this.cars) { if (o === car || o.pit || o.dnf) continue; let d = (o.dist - car.dist) % L; if (d < 0) d += L; if (d < 75 && (d > 0 || o.i < car.i)) out.push([o, d]); }
+    const out = [];
+    for (const o of this.cars) { if (o === car || o.pit || o.dnf) continue; const d = this.rel(car, o); if (d >= 0 && d < 75 && (d > 0 || o.i < car.i)) out.push([o, d]); }
     return out;
   }
   // the one behind waits: look along your own way, as far as it takes to stop, for anybody in it
   giveWay(car, i) {
     if (car.swapT > 0 || this.track.gap[i]) return 1e9;
-    this.stops ||= new Stops(this.track);
     const near = this.aheadOf(car); let vt = 1e9; if (!near.length) return vt;
     const S = this.stops, calm = this.track.calm[i], gap = calm ? 0.9 : 0.4, reach = Math.min(75, car.v * car.v / 44 + 5), step = calm ? 3 : 4;
     const rising = (p, o) => (o.swapT > 0 && STOPS[o.swapK].to === 2 && o.swapT <= LIFTOFF + 3.5 ? { ...p, lift: 9 } : p);
@@ -892,9 +922,8 @@ export class Race {
     return vt;
   }
   passing(car) {
-    this.stops ||= new Stops(this.track);
-    const L = this.track.L; if (car.swapLen > STOPS[car.swapK].sec + 20) return false;
-    return this.cars.some((o) => { if (o === car || o.pit || o.dnf || o.swapT > 0) return false; let d = (car.dist - o.dist) % L; if (d < -L / 2) d += L; return d > -9 && d < (o.v < 1 ? 7.2 : 8 + o.v * 1.5) && this.stops.kind(o.i, o.dist) === STOPS[car.swapK].to; });
+    if (car.swapLen > STOPS[car.swapK].sec + 20) return false;
+    return this.cars.some((o) => { if (o === car || o.pit || o.dnf || o.swapT > 0) return false; if (this.stops.kind(o.i, o.dist) !== STOPS[car.swapK].to) return false; const h = this.stops.H[car.swapK].B, L = this.track.legs[h.leg].N; let d = (this.route.s(h.leg, car.dist) - this.route.s(h.leg, o.dist)) % L; if (d < -L / 2) d += L; if (d > L / 2) d -= L; return d > -9 && d < (o.v < 1 ? 7.2 : 8 + o.v * 1.5); });
   }
 
   // the jump on the raised track: a car with charge left steers itself down onto the landing slope; one
@@ -908,6 +937,7 @@ export class Race {
   }
 
   maybeMistake(car, w, i) {
+    if (this.track.sky && !this.onRoad(car)) return this.slip(car, w, i);
     if (this.track.sky && (this.track.free[i])) return;
     let p = 0.00006;
     if (car.tyre.wear > 0.8) p *= 4;
@@ -935,9 +965,21 @@ export class Race {
     }
   }
 
+  // a mistake on the water or in the air: it costs time, now and then a lot of it
+  slip(car, w, i) {
+    const T = this.track, wet = this.legOf(car) === 0;
+    if (this.docked(car) || (wet ? T.free[i] : T.reach[i] > 30)) return;
+    if (this.r() > 0.00003 * (car.pace === 'push' ? 1.8 : 1) * (car.battle === 'attack' ? 1.3 : 1) * (1.4 - 0.6 * (w > 0.3 ? car.traits.wet : car.traits.pace)) * (car.dna ? car.dna.mistakes : 1)) return;
+    car.tele.mistakes++;
+    const big = this.r() < 0.3;
+    car.mistakeT = big ? 3 : 1; car.mistakeV = car.v * (big ? 0.35 : 0.72);
+    if (big) this.emit('mistake', wet ? `${car.code} drops off the foils and slaps down on the water. That costs a lot of time!` : `${car.code} clips a ring and has to steady the aircraft. That costs a lot of time!`, car);
+    else if (car.player) this.emit('mistake', wet ? `${car.code} bounces on a wave and loses a little time.` : `${car.code} takes a ring too wide and loses a little time.`, car);
+  }
+
   // things break: worn-out tyres puncture, and now and then an engine, battery or gearbox fails
   reliability(car, dt) {
-    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.free[i]) return; }
+    if (this.track.sky) { if (this.track.free[Math.floor(this.at(car))]) return; }
     const r = this.r;
     if (!car.puncture && car.tyre.wear > 0.98 && r() < 0.05 * dt * (1 + (car.tyre.wear - 0.98) * 40)) {
       car.puncture = true;
@@ -949,7 +991,7 @@ export class Race {
       return;
     }
     // about one failure in 40 race starts per car, spread over the race
-    const per = 0.025 / (this.laps * this.track.lapTime);
+    const per = 0.025 / (this.route ? this.route.time : this.laps * this.track.lapTime);
     if (r() < per * dt * (car.pace === 'push' ? 1.4 : 1)) {
       // (the stream is near-fixed right after so rare a draw, so the step and car choose the details)
       const kinds = ['engine', 'battery', 'gearbox', 'hydraulics', 'fuel', 'engine', 'battery'], h = (this.tick * 2654435761 + car.i * 40503) >>> 0;
@@ -963,18 +1005,18 @@ export class Race {
 
   // a touch while overtaking: usually just lost time, sometimes a car is out
   contact(car, o) {
-    if (this.track.sky) { const i = Math.floor(((car.dist % this.track.L) + this.track.L) % this.track.L); if (this.track.free[i]) return; }
+    if (this.track.sky) { if (this.track.free[Math.floor(this.at(car))]) return; }
     const r = this.r;
     const victim = r() < 0.5 ? car : o, other = victim === car ? o : car;
     // a full Grand Prix has many more fights, so fewer touches end in the wall (the same draw either way)
     if (r() < (this.life > 1 ? 0.35 * 0.4 : 0.35)) {
       victim.lat = (victim.lat >= 0 ? 1 : -1) * wide(this.track, 6);
-      this.retire(victim, 'crash', `Contact between ${car.code} and ${o.code}! ${victim.code} is in the wall. Out of the race.`);
+      this.retire(victim, 'crash', `Contact between ${car.code} and ${o.code}! ${victim.code} is ${this.track.sky && !this.onRoad(victim) ? 'dead in the water' : 'in the wall'}. Out of the race.`);
       other.mistakeT = 1.5; other.mistakeV = other.v * 0.6;
-      if (!other.puncture && r() < 0.4) { other.puncture = true; other.pitReq ||= isDry(other.tyre.c) ? this.dryChoice(other) : other.tyre.c; this.emit('incident', `${other.code} has a puncture after the contact.`, other); }
+      if (!(this.track.sky && !this.onRoad(other)) && !other.puncture && r() < 0.4) { other.puncture = true; other.pitReq ||= isDry(other.tyre.c) ? this.dryChoice(other) : other.tyre.c; this.emit('incident', `${other.code} has a puncture after the contact.`, other); }
     } else {
       for (const c of [car, o]) { c.mistakeT = 1.6; c.mistakeV = c.v * 0.55; c.offT = 1.2; c.offSide = c.lat >= 0 ? 1 : -1; c.tele.contacts++; }
-      this.emit('incident', `Contact! ${car.code} and ${o.code} touch wheels and both go wide.`, car, { other: o.id });
+      this.emit('incident', `Contact! ${car.code} and ${o.code} touch${this.track.sky && !this.onRoad(car) ? '' : ' wheels'} and both go wide.`, car, { other: o.id });
     }
   }
 
@@ -1054,13 +1096,13 @@ export class Race {
 
   // no car drives through another: side by side they keep a car's width apart, nose to tail a car's length
   separate() {
-    const T = this.track, long = (c) => (T.sky ? 2 * SIZE[T.mode[Math.floor(c.dist % T.L)]][0] + 1 : LEN);
-    const L = this.track.L, room = this.track.half - 1.4;
+    const T = this.track, long = (c) => (T.sky ? 2 * SIZE[T.mode[Math.floor(this.at(c))]][0] + 1 : LEN);
+    const room = this.track.half - 1.4;
     // cars in the pit lane count too (a stopped car sits in its box, out of the way)
-    const cars = this.cars.filter((c) => !c.dnf && (!c.finished || this.track.sky) && c.dist > 0 && !(c.stopT > 0) && !(this.track.dock && this.track.dock[Math.floor(c.dist % L)]));
+    const cars = this.cars.filter((c) => !c.dnf && (!c.finished || this.track.sky) && c.dist > 0 && !(c.stopT > 0) && !this.docked(c));
     for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
       const A = cars[a], B = cars[b], CAR_L = long(A);
-      let d = (A.dist - B.dist) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
+      const d = this.rel(B, A);
       if (Math.abs(d) >= CAR_L) continue;
       const dl = A.lat - B.lat;
       if (Math.abs(dl) >= this.carW) continue;
@@ -1096,7 +1138,7 @@ export class Race {
 
   // The AI strategist. For a player car in Team Principal mode it only gives advice.
   strategy(car) {
-    if (car.pit || car.dist < 0) { this.paceCalls(car); return; }
+    if (car.pit || car.dist < 0 || !this.onRoad(car)) { this.paceCalls(car); return; }
     const w = this.wet, c = car.tyre.c, left = this.lapsLeft(car);
     const want = idealCompound(w);
     let call = null, why = '';
@@ -1113,7 +1155,7 @@ export class Race {
     } else {
       car.mismatch = Math.max(0, car.mismatch - 2);
       if (isDry(c)) {
-        const lap = Math.max(0, Math.floor(car.dist / this.track.L));
+        const lap = Math.max(0, this.lapN(car.dist));
         const late = car.tyre.wear > 0.86 - 0.08 * car.traits.brain && left > 1;
         const planned = car.plan.lap !== null && lap >= car.plan.lap && left > 1;
         const mustStop = !this.ruleMet(car) && left <= 2 && left >= 1;
@@ -1132,7 +1174,7 @@ export class Race {
     // a box call you made yourself is never replaced by the strategist's, even after a handover
     if (call && (!car.pitReq || car.pitReq !== call) && !(car.pitReq && car.pitBy === 'principal')) {
       if (car.player && (!car.auto || car.ask) && !car.assist) {
-        const key = call + ':' + Math.floor(car.dist / this.track.L);
+        const key = call + ':' + this.lapN(car.dist);
         if (!car.advised[key]) {
           car.advised[key] = true;
           // in Team Principal mode the engineer never tells you what to do unasked: you get the fact
