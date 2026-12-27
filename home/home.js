@@ -90,7 +90,7 @@ $$('video[data-src]').forEach((v) => seen.observe(v));
 const arrive = new IntersectionObserver((list) => list.forEach(({ target, isIntersecting }) => {
   if (isIntersecting) { target.classList.add('seen'); arrive.unobserve(target); }
 }), { threshold: .35 });
-$$('.rivals li, .books, .wake').forEach((el) => arrive.observe(el));
+$$('.rivals li, .books, .wake, .giant').forEach((el) => arrive.observe(el));
 
 // a helper for the moving parts below: draw(ms since last) while the element is on screen
 export function whileSeen(el, draw) {
