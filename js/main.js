@@ -39,7 +39,6 @@ import { Brain, intent as brainIntent, read as brainRead } from './brain.js';
 import { plans as briefPlans } from './briefing.js';
 import { LESSONS, Lesson, lessonById, fill, progress, complete, doneCount } from './academy.js';
 import { createDesk } from './desk.js';
-import { SKY } from './sky/venue.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -49,7 +48,7 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const lite = params.has('lite') || touch;
 // the 2091 practice track (js/sky): only with ?practice, or from practice.html; the rest of the game never sees it
 const PRACTICE = !!window.AGP_PRACTICE || params.has('practice');
-const sky = PRACTICE ? await import('./sky/practice.js') : null;
+const sky = PRACTICE ? await import('./sky/practice.js') : null, SKY = sky?.site(window.AGP_PRACTICE || params.get('practice'));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Driver DNA: ?dna=off races with the engine's own driving (the rollback switch)
 const dnaOn = params.get('dna') !== 'off';
@@ -90,7 +89,7 @@ function loadVenue(venue) {
   stopCere();
   if (world && world.venue.id === venue.id && world.T === trackFor(venue)) return;
   if (world) world.dispose();
-  world = new (venue.sky && sky ? sky.SkyWorld : World)(renderer, venue, trackFor(venue), { lite, car: carModel() });
+  world = new (venue.sky && sky ? sky.worldOf(venue) : World)(renderer, venue, trackFor(venue), { lite, car: carModel() });
   cams.setWorld(world);
   resize();
 }

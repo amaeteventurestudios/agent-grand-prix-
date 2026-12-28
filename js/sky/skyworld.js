@@ -17,8 +17,9 @@ import { buildStops } from './docks.js';
 import { Air, Sparks, Rings, jets } from './effects.js';
 import { boatNames } from './names.js';
 
-const col = (h) => new THREE.Color(h);
-const SHORE = 50, FAR_SHORE = 950, WATER = WATER_Y, LAND = -0.6;   // the river lies between the two z values
+export const col = (h) => new THREE.Color(h);
+export const LAND = -0.6;
+const SHORE = 50, FAR_SHORE = 950, WATER = WATER_Y;   // the river lies between the two z values
 const EAST = 300;                                                 // past here the near bank steps back to NEAR_SHORE
 const HOOP = 14, HOOP_UP = 4;                                    // the rings round the walls and the upside-down part
 // one bright colour for each step of height, in the order the lap meets them
@@ -30,7 +31,7 @@ const BOAT_SCALE = 1.15, SCALES = [CAR_SCALE, BOAT_SCALE, 1.1];
 const o = {}, o2 = {};
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Qy = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
 
-const LOOK = { top: '#3b78c9', hor: '#ffdcae', fog: '#f2d2ae', sun: '#ffdca8', sunI: 3.1, hemi: 1.45, sky: '#dbe6ff', gnd: '#e3c6a6', elev: 17, lamps: true };
+export const LOOK = { top: '#3b78c9', hor: '#ffdcae', fog: '#f2d2ae', sun: '#ffdca8', sunI: 3.1, hemi: 1.45, sky: '#dbe6ff', gnd: '#e3c6a6', elev: 17, lamps: true };
 
 function canvasTexture(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -59,11 +60,11 @@ export class SkyWorld extends World {
     for (let s = -50; s < 400; s += 6) { sampleSky(T, T.yard + s, YARD_OFF * (1 - merge(s)), o); w.push([o.x, o.z, o.y - 9, 30]); }
     this.course = (x, z) => { let d = 1e9; for (let i = 0; i < B.N; i += 6) d = Math.min(d, (B.x[i] - x) ** 2 + (B.z[i] - z) ** 2); return Math.sqrt(d); };
     this.center.y = 60;
-    const P = this.pal = LOOK;
+    const P = this.pal = this.look = this.venue.look || LOOK;
     this.hemi.color.set(P.sky); this.hemi.groundColor.set(P.gnd); this.sun.color.set(P.sun);
     this.fogBase = [P.fog, 900, 4300];
-    // the jump heads along +x, so the sun sits low that way: every lap flies into it
-    const az = 0.3, el = P.elev * Math.PI / 180;
+    // the sun sits low where the jump is heading (Detroit's heads along +x): every lap flies into it
+    const az = this.venue.sunAz ?? 0.3, el = P.elev * Math.PI / 180;
     this.sunDir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
     this.sun.position.copy(this.sunDir).multiplyScalar(1000);
     // a finer sky, so the light round the sun is smooth
@@ -89,7 +90,7 @@ export class SkyWorld extends World {
     this.waterKind = 'river';
     this.land = this.T.land;
     const A = this.T.legs[1], end = (s) => { const i = (s + A.N) % A.N; return [A.x[i], A.z[i]]; };
-    this.water = new Water(this.scene, { y: WATER, z0: NEAR_SHORE - 30, z1: FAR_SHORE + 30, pier: [...end(-30), ...end(150)], sun: this.sunDir, pal: LOOK, lite: this.lite });
+    this.water = new Water(this.scene, { y: WATER, z0: NEAR_SHORE - 30, z1: FAR_SHORE + 30, pier: [...end(-30), ...end(150)], sun: this.sunDir, pal: this.look, lite: this.lite });
     this.waterMat = this.water.mat;
   }
 
@@ -97,30 +98,37 @@ export class SkyWorld extends World {
 
   // The land on both banks: city blocks and streets drawn on one tile, a stone quay along the river
   buildGround() {
-    const cx = this.center.x, B = 110;
-    const tile = canvasTexture(256, 256, (x) => {
-      x.fillStyle = '#c9c1b2'; x.fillRect(0, 0, 256, 256);
-      x.fillStyle = '#b9c29a'; x.fillRect(60, 60, 60, 60); x.fillRect(150, 150, 50, 50);
-      x.fillStyle = '#5d626c'; x.fillRect(0, 0, 34, 256); x.fillRect(0, 0, 256, 34);
-      x.fillStyle = '#e9e4d8'; x.fillRect(34, 34, 222, 6); x.fillRect(34, 34, 6, 222); x.fillRect(250, 34, 6, 222); x.fillRect(34, 250, 222, 6);
-      x.fillStyle = '#f2d98a'; for (let i = 40; i < 256; i += 24) { x.fillRect(16, i, 2, 13); x.fillRect(i, 16, 13, 2); }
-    });
-    const W0 = cx - 4500, W1 = cx + 4500;
-    const land = (z0, z1, map, c, x0 = W0, x1 = W1) => {
-      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, LAND - 0.05, (z0 + z1) / 2);
-      const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / B, -p.getZ(i) / B);
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, color: c })); m.receiveShadow = true; this.scene.add(m);
-    };
+    const W0 = this.center.x - 4500, W1 = this.center.x + 4500, tile = this.blocks(), land = (...a) => this.bank(W0, W1, ...a);
     land(-3200, NEAR_SHORE - 26, tile, '#ffffff'); land(NEAR_SHORE - 26, NEAR_SHORE, tile, '#ffffff', W0, EAST); land(NEAR_SHORE - 26, NEAR_SHORE, null, '#d8cbb4', EAST, W1);
     land(NEAR_SHORE, SHORE - 26, tile, '#ffffff', W0, EAST); land(SHORE - 26, SHORE, null, '#d8cbb4', W0, EAST);
     land(FAR_SHORE, FAR_SHORE + 60, null, '#cfd8a8'); land(FAR_SHORE + 60, 4000, tile, '#f3ffe0');
     const g = [];
     const box = (x, y, z, w, h, d, c) => g.push(vcolor(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col(c)));
-    const quay = (x0, x1, z0, z1, s) => {   // a stone wall along the water, with a pale cap
+    const quay = (x0, x1, z0, z1) => {   // a stone wall along the water, with a pale cap
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-      box(x, -6.4, z, w || 1.4, 12, d || 1.4, '#cbb899'); box(x, -0.1, z, w || 2.4, 0.6, d || 2.4, '#f1e4c8'); void s;
+      box(x, -6.4, z, w || 1.4, 12, d || 1.4, '#cbb899'); box(x, -0.1, z, w || 2.4, 0.6, d || 2.4, '#f1e4c8');
     };
-    quay(W0, EAST, SHORE, SHORE); quay(EAST, EAST, NEAR_SHORE, -13); quay(EAST, EAST, 13, SHORE); box(EAST, -6.9, 0, 1.4, 12, 26, '#cbb899');      // (the road goes out over the wall there) quay(EAST, W1, NEAR_SHORE, NEAR_SHORE); quay(W0, W1, FAR_SHORE, FAR_SHORE);
+    quay(W0, EAST, SHORE, SHORE); quay(EAST, EAST, NEAR_SHORE, -13); quay(EAST, EAST, 13, SHORE); box(EAST, -6.9, 0, 1.4, 12, 26, '#cbb899');      // (the road goes out over the wall there)
+    this.footing(g);
+  }
+  // the pattern of streets and blocks on the ground, one block to a tile
+  blocks(base = '#c9c1b2', green = '#b9c29a') {
+    return canvasTexture(256, 256, (x) => {
+      x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+      x.fillStyle = green; x.fillRect(60, 60, 60, 60); x.fillRect(150, 150, 50, 50);
+      x.fillStyle = '#5d626c'; x.fillRect(0, 0, 34, 256); x.fillRect(0, 0, 256, 34);
+      x.fillStyle = '#e9e4d8'; x.fillRect(34, 34, 222, 6); x.fillRect(34, 34, 6, 222); x.fillRect(250, 34, 6, 222); x.fillRect(34, 250, 222, 6);
+      x.fillStyle = '#f2d98a'; for (let i = 40; i < 256; i += 24) { x.fillRect(16, i, 2, 13); x.fillRect(i, 16, 13, 2); }
+    });
+  }
+  // a stretch of flat land between two z values
+  bank(W0, W1, z0, z1, map, c, x0 = W0, x1 = W1) {
+    const B = 110, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, LAND - 0.05, (z0 + z1) / 2);
+    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / B, -p.getZ(i) / B);
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, color: c })); m.receiveShadow = true; this.scene.add(m);
+  }
+  footing(g) {
+    const box = (x, y, z, w, h, d, c) => g.push(vcolor(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col(c)));
     // the level ground the start straight, the pits and the grandstand stand on
     box(-90, -0.36, -40, 778, 0.6, 176, '#d6cfc2');
     // an island for the tower the road winds round
@@ -379,19 +387,24 @@ export class SkyWorld extends World {
     this.scene.add(new THREE.Mesh(mergeGeometries(g), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a2a10' })));
   }
 
-  // Where the buildings go (World.buildKitCity draws them): blocks between the streets, brick and gold, tall by
-  // the river and lower behind; never touching the road, though the road may pass over a low roof
-  placeCity(D) {
-    const r = rng(hashString('sky-city')), out = [], lite = this.lite, B = 110;
-    const by = (f) => D.filter(f), tall = by((d) => d.size === 'tall'), mid = by((d) => d.size === 'mid'), low = by((d) => d.size === 'low'), all = mid.length ? mid : D;
-    const brick = ['#c9684a', '#b5583a', '#d98a5b', '#e2a36f'], gold = ['#f2c14e', '#ffd37a', '#e8b04a'], cream = ['#fbf1dc', '#f3e3c3', '#fffaf0'], sea = ['#7fd0c8', '#8fc3ee'];
-    const pick = (l) => l[Math.floor(r() * l.length)];
+  // a list of buildings, and a way to add one where nothing is in its way (far: no need to look)
+  plots(r) {
+    const out = [];
     const room = (x, z, rad, top) => { for (const [wx, wz, y, w] of this.ways) if (top > y && Math.hypot(wx - x, wz - z) < rad + w) return false; return !(this.pillars || []).some(([a, b]) => Math.hypot(a - x, b - z) < rad + 5); };
     const put = (x, z, d, h, paint, far) => {
       const sy = clamp(h / d.h, d.s[0], d.s[1]), sxz = r.range(0.92, 1.05), rad = Math.hypot(d.w, d.d) * 0.5 * sxz;
       if (!far && !room(x, z, rad * 0.86, d.h * sy)) return false;
       out.push({ x, z, d, sxz, sy, rad, rot: r() < 0.5 ? 0 : Math.PI / 2, paint, tint: r() * 0.9, near: this.dist(x, z) }); return true;
     };
+    return { out, put };
+  }
+  // Where the buildings go (World.buildKitCity draws them): blocks between the streets, brick and gold, tall by
+  // the river and lower behind; never touching the road, though the road may pass over a low roof
+  placeCity(D) {
+    const r = rng(hashString('sky-city')), lite = this.lite, B = 110, { out, put } = this.plots(r);
+    const by = (f) => D.filter(f), tall = by((d) => d.size === 'tall'), mid = by((d) => d.size === 'mid'), low = by((d) => d.size === 'low'), all = mid.length ? mid : D;
+    const brick = ['#c9684a', '#b5583a', '#d98a5b', '#e2a36f'], gold = ['#f2c14e', '#ffd37a', '#e8b04a'], cream = ['#fbf1dc', '#f3e3c3', '#fffaf0'], sea = ['#7fd0c8', '#8fc3ee'];
+    const pick = (l) => l[Math.floor(r() * l.length)];
     // the tower the spiral climbs round
     const st = D.find((d) => d.name === 'stepped_tower') || tall[0] || D[0]; put(this.spiral[0], this.spiral[1], st, st.h * 1.3, '#ffcf5a', true);
     const colsN = lite ? 15 : 24, rowsN = lite ? 6 : 9;

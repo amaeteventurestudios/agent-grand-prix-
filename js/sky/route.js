@@ -16,7 +16,9 @@ const NEAR = 0.05;
 
 export function route(T, laps) {
   const n = Math.max(1, Math.round(laps / 7)), [B, A] = T.legs, count = SHARE.map((k) => k * n);
-  const up = count[0] * B.N, land = up + (count[1] - 1) * A.N + A.land, jump = mod(T.yard - land, T.N), road = land + jump - T.yard, end = road + count[2] * T.N;
+  const up = count[0] * B.N, land = up + (count[1] - 1) * A.N + A.land, jump = mod(T.yard - land, T.N);
+  // a platform late in the lap is where the cars come in to start their first one: it is not a lap by itself
+  const road = land + jump - T.yard + (T.yard > T.N / 2 ? T.N : 0), end = road + count[2] * T.N;
   const at = [up, land], before = [0, count[0], count[0] + count[1]], total = count[0] + count[1] + count[2];
   const slot = (k, i) => at[k] + rowOf(i);
   const R = {
@@ -27,7 +29,7 @@ export function route(T, laps) {
     // the metre in the arrays that hold all three loops
     index: (i, d) => { const k = R.leg(i, d); return T.base[k] + Math.floor(R.s(k, d)) % T.legs[k].N; },
     // laps finished by distance d, counting all three together
-    done: (d) => (d < 0 ? 0 : d < up ? Math.floor(d / B.N) : d < land ? before[1] + Math.floor((d - up) / A.N) : d < land + jump ? before[2] : before[2] + Math.floor((d - road) / T.N)),
+    done: (d) => (d < 0 ? 0 : d < up ? Math.floor(d / B.N) : d < land ? before[1] + Math.floor((d - up) / A.N) : d < land + jump ? before[2] : before[2] + Math.max(0, Math.floor((d - road) / T.N))),
     // where the n-th lap ends
     mark: (k) => (k <= before[1] ? k * B.N : k < before[2] ? up + (k - before[1]) * A.N : k === before[2] ? land : road + (k - before[2]) * T.N),
     // "Air, lap 3 of 20" for the k-th lap of the race (counted from 1)

@@ -1,11 +1,17 @@
 // The practice page round the Detroit skyway track: a small start screen and your team's colours. Only loaded with
 // ?practice (js/main.js).
-export { SkyWorld } from './skyworld.js';
+import { SkyWorld } from './skyworld.js';
+import { LagosWorld } from './lagosworld.js';
+import { LAGOS } from './lagos.js';
 export { show } from './watch.js';
 import { DEFAULT_TEAM } from '../game.js';
-import { BOATS } from './venue.js';
+import { BOATS, SKY } from './venue.js';
 import { route, SHARE, SETS } from './route.js';
 import { skyTrack } from './skytrack.js';
+
+// which place: ?practice is Detroit, ?practice=lagos is Lagos
+export const site = (name) => (name === 'lagos' ? LAGOS : SKY);
+export const worldOf = (venue) => (venue === LAGOS ? LagosWorld : SkyWorld);
 
 // your team here: the burgundy car with its black blades
 export const TEAM = { ...DEFAULT_TEAM, c1: '#7a1420', c2: '#17181b', glow: '#fff4e0', finish: 'satin' };
@@ -20,7 +26,7 @@ export function home({ show, team, venue, start, watch }) {
     <div class="sky-home">
       <p class="sub">${venue.flag} ${esc(venue.city)}, ${esc(venue.country)}</p>
       <h2>${esc(venue.circuit)}</h2>
-      <p class="lede">Water, then air, then the road, and one driver does all of it. All twenty boats start together and run their laps on the river. At the dock the driver climbs out, walks up the ramp and takes off for laps round the tower, ${venue.topFeet} feet up, and down over the city. Then they land, get into the car and race it to the flag: through downtown, upside down, over the jump and home.</p>
+      <p class="lede">Water, then air, then the road, and one driver does all of it. All twenty boats start together and run their laps on the ${venue.water}. At the dock the driver climbs out, walks up the ramp and takes off for laps round the tower, ${venue.topFeet} feet up, and down over the city. Then they land, get into the car and race it to the flag: through downtown, upside down, over the jump and home.</p>
       <p class="lede">Water and air keep everybody close. The car decides it. Keep some battery there: the upside-down stretch and the jump both need it.</p>
       <p class="lede">You run two drivers against 18 others: ${esc(team.drivers[0].name)}, whose boat is the <em>${BOATS.you[0]}</em>, and ${esc(team.drivers[1].name)}, with the <em>${BOATS.you[1]}</em>. Talk to them on the radio as usual.</p>
       <div class="seg" role="group" aria-label="Race length">${SETS.map((n) => `<button type="button" data-set="${n}" class="${n === set ? 'on' : ''}">${names[n]}<br><small>${SHARE.map((k) => k * n).join(' · ')} laps, ${time(n)}</small></button>`).join('')}</div>
