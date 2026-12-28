@@ -168,7 +168,8 @@ export class Cams {
   // the director's cut to your garage: a quick pan from the race screen to your crew celebrating,
   // then back to the shot you were watching
   crewShot(shot, dur = 3.4) {
-    if (!shot || !['live', 'tv', 'drone'].includes(this.mode)) return false;
+    // (never on the raised tracks: there the car stays in the picture, and the crew cheer without a cut)
+    if (!shot || this.world?.T.sky || !['live', 'tv', 'drone'].includes(this.mode)) return false;
     this.crewS = { ...shot, t: 0, dur, back: this.mode === 'drone' ? 'live' : this.mode };
     this.mode = 'crew'; this.camera.near = 0.2; this.camera.updateProjectionMatrix();
     return true;
