@@ -6,6 +6,7 @@ import { VENUES } from '../../js/data.js';
 import { setupRace, DEFAULT_TEAM } from '../../js/game.js';
 import { KICKS } from '../../js/sim.js';
 import { Stops, STOPS, phases, touch, CAR, BOAT, PLANE } from '../../js/sky/stops.js';
+import { LAGOS } from '../../js/sky/lagos.js';
 import { BOATS } from '../../js/sky/venue.js';
 import { route, SETS } from '../../js/sky/route.js';
 
@@ -69,5 +70,46 @@ ok('a short race finishes, the same way twice: two changes each, in order, and n
     return R.order.map((c) => c.id).join();
   };
   assert.equal(run(), run());
+});
+
+// Lagos: the game's own Lagoon City Circuit, larger and raised
+const G = skyTrack(LAGOS), [GB, GA] = G.legs, deg = 180 / Math.PI;
+ok('Lagos: not in the calendar, about 5.8 miles, and all three loops close without a step', () => {
+  assert(!VENUES.some((v) => v.id === LAGOS.id)); assert(Math.abs(G.N / 1609 - 5.8) < 0.2);
+  for (const L of G.legs) for (let i = 0; i < L.N; i++) { const j = (i + 1) % L.N; assert(Math.hypot(L.x[j] - L.x[i], L.y[j] - L.y[i], L.z[j] - L.z[i]) < 1.2, `at ${i}`); }
+});
+ok('Lagos: no slope over ten degrees, no edge under the pavement, a level start, one jump and one upside-down stretch', () => {
+  let gaps = 0, overs = 0;
+  for (let i = 0; i < G.N; i++) {
+    const h = (i + G.N - 1) % G.N; assert(Math.abs(Math.asin(G.fy[i])) * deg < 10, `slope at ${i}`); assert(G.y[i] - Math.abs(G.wy[i]) * 11 > -0.1, `edge at ${i}`);
+    if (G.gap[i] && !G.gap[h]) gaps++; if (G.uy[i] < -0.9 && G.uy[h] >= -0.9) overs++;
+  }
+  assert.deepEqual([gaps, overs], [1, 1]); for (let s = -300; s < 200; s++) assert(G.uy[(s + G.N) % G.N] > 0.99, `at ${s}`);
+});
+ok('Lagos: the boats are level and far from the shore, and the aircraft keep well above or below the road', () => {
+  for (let i = 0; i < GB.N; i++) { assert(Math.abs(GB.y[i] - GB.y[0]) < 0.01); assert(G.land(GB.x[i], GB.z[i]) < -100, `boat at ${i}`); }
+  for (let i = 0; i < GA.N; i += 4) for (let j = 0; j < G.N; j += 4) if (Math.hypot(GA.x[i] - G.x[j], GA.z[i] - G.z[j]) < 30) assert(Math.abs(GA.y[i] - G.y[j]) > 25, `aircraft at ${i}, road at ${j}`);
+});
+ok('Lagos: a short race finishes, with two changes each', () => {
+  const R = setupRace({ venue: LAGOS, seed: 42, team: DEFAULT_TEAM, laps: 7, car: 'hypercar' }).make(); R.start();
+  let k = 0; while (!R.done && k++ < 20 * 1300) { R.step(); for (const c of R.cars) if (c.dnf && R.onRoad(c)) { const i = Math.floor(R.at(c)); assert(!G.gap[i] && !G.hold[i]); } }
+  assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3)); for (const c of R.cars) if (!c.dnf) assert.equal(c.swapN, 2);
+});
+ok('every machine starts with a full battery and no boost left over, and nobody boxes before the car', () => {
+  const R = setupRace({ venue: LAGOS, seed: 7, team: DEFAULT_TEAM, laps: 7, car: 'hypercar' }).make(), c = R.byId.get('you-0'); R.start();
+  const seen = []; let was = 0, low = 1, k = 0;
+  while (!c.landed && !c.dnf && k++ < 20 * 900) {
+    if (k % 100 === 0) { R.command('you-0', { boost: 12 }); if (!R.onRoad(c)) { assert.equal(R.command('you-0', { box: 'S' }), false); assert(!c.pitReq); } }
+    R.step(); low = Math.min(low, c.ers); if (was > 0 && !(c.swapT > 0)) seen.push([low, c.ers]); if (!(c.swapT > 0) && was > 0) low = 1; was = c.swapT;
+  }
+  assert.equal(seen.length, 2); for (const [before, after] of seen) assert(before < 0.6 && after > 0.97, `${before} ${after}`);
+});
+ok('races on the water, in the air or on the road alone: nobody changes machines, only cars pit, and the short ones take 5 to 11 minutes', () => {
+  for (const venue of [SKY, LAGOS]) for (const [part, laps] of [[0, 14], [1, 14], [2, 7]]) {
+    const R = setupRace({ venue, seed: 5, team: DEFAULT_TEAM, laps, part, car: 'hypercar' }).make(); R.start();
+    let k = 0; while (!R.done && k++ < 20 * 1000) { R.step(); if (k % 50 === 0) for (const c of R.cars) assert.equal(R.legOf(c), part); }
+    assert(R.done && R.flagT > 300 && R.flagT < 660, `${venue.city} ${part}: ${R.flagT}`); assert(R.cars.filter((c) => c.finished).length >= 14);
+    assert.equal(R.laps, [2, 4, 4][part]); assert.equal(R.cars.some((c) => c.stops), part === 2); assert(R.cars.every((c) => !c.penalty || part === 2));
+  }
 });
 console.log(`sky: ${n} checks passed`);

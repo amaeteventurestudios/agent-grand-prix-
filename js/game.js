@@ -117,9 +117,9 @@ export function raceLaps(track, length = 'short') {
 
 // stage: a Racing Academy scene. { grid: { 'you-0': 6 } (start positions), showers: [{ start, end, peak }]
 // (seconds; [] for a dry race), calm: true (no failures), cues: [{ t, sc: 'SC' }] }. Normal races have none.
-export function setupRace({ venue, seed, team, withPlayer = true, laps, startCompounds = {}, auto = false, dna = null, weather: source = 'simulated', car, stage = null, stops = null, seats = null, me = -1, quali = null, setups = null }) {
+export function setupRace({ venue, seed, team, withPlayer = true, laps, startCompounds = {}, auto = false, dna = null, weather: source = 'simulated', car, stage = null, stops = null, seats = null, me = -1, quali = null, setups = null, part }) {
   const track = trackFor(venue);
-  const L = laps || lapsFor(track), raceTime = track.legs ? route(track, L).time : L * track.lapTime * 1.1;
+  const L = laps || lapsFor(track), raceTime = track.legs ? route(track, L, part).time : L * track.lapTime * 1.1;
   const entries = seats ? shareTeams(seatRoster(seats)) : roster(team, withPlayer);
   const cars = car === undefined && !seats ? null : teamCars(TEAMS.map((t) => t.id));
   const pickFor = {};
@@ -150,5 +150,5 @@ export function setupRace({ venue, seed, team, withPlayer = true, laps, startCom
   // your seat becomes you-0 and you-1 in this browser only, after qualifying: an id decides nothing in
   // the race itself, so every browser still runs the same race, and the whole page keeps working as is
   if (seats && me >= 0) for (const e of grid) if (e.team.id === `seat${me}`) { e.id = `you-${e.di}`; e.team.you = true; }
-  return { track, laps: track.legs ? route(track, L).laps : L, grid, weather, stage, entries, make: () => new Race({ track, venue, seed, laps: L, grid, weather, stage }) };
+  return { track, laps: track.legs ? route(track, L, part).laps : L, grid, weather, stage, entries, make: () => new Race({ track, venue, seed, laps: L, grid, weather, stage, part }) };
 }

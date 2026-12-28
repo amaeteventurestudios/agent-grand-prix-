@@ -5,7 +5,7 @@
 // and two exhaust resonances, with a rasp of noise pulsing at the firing rate, a turbo whine on top,
 // a cut on every upshift, pops on the overrun, and a Doppler sweep as a car goes past the camera.
 // A short room echo gives it space. Each team's engine has its own pitch and character.
-// Plus wind and crowd, the pit wheel guns and rain.
+// Plus wind and crowd, the pit wheel guns and rain, and on a raised track the jump: jets and rushing air, then the landing.
 const GEARS = [0, 22, 36, 50, 63, 75, 86, 96, 120]; // gear tops in m/s
 const IDLE = 3600, MAX = 10800;
 const C_SOUND = 446;   // speed of sound in world units (the world is drawn a little larger than life)
@@ -107,6 +107,52 @@ export class Sound {
     return g;
   }
 
+  // the jump: the jets as a car leaves the ramp, air rushing past while it flies, and the bang as it comes down.
+  // The car you follow is always loud; the others fade with distance.
+  jumps(race, world, near, selId, rx, rz, cp, t, paused) {
+    this.thud ||= 0;
+    const T = race.track, was = this.flying || new Set(), now = this.flying = new Set(); let rush = 0;
+    for (const [d, c, p] of near) {
+      if (!race.onRoad(c) || c.pit) continue;
+      const s = world.carObjs.get(c.id).s ?? race.at(c), up = !!T.gap[((Math.floor(s) % T.N) + T.N) % T.N], sel = c.id === selId;
+      if (up) now.add(c.id);
+      const k = sel ? Math.max(0.8, 1 / (1 + (d / 45) ** 2)) : 0.7 / (1 + (d / 45) ** 2);
+      if (up) rush = Math.max(rush, k);
+      if (paused || up === was.has(c.id) || k < 0.04 || this.jumpSel !== selId) continue;
+      const dx = p.x - cp.x, dz = p.z - cp.z, pan = Math.max(-0.8, Math.min(0.8, (dx * rx + dz * rz) / (Math.hypot(dx, dz) || 1)));
+      if (up) this.takeOff(k, sel ? pan * 0.4 : pan); else { if (sel) this.thud = t + 0.35; this.landing(k, sel ? pan * 0.4 : pan, c.short || c.mistakeT > 0); }
+    }
+    this.jumpSel = selId;                                       // a change of car or camera is not a jump
+    this.rush ||= this.bed(1500, 0.5);
+    this.rush.gain.setTargetAtTime(paused ? 0 : rush * 0.3, t, rush ? 0.12 : 0.05);
+  }
+
+  // one short sound: noise through a filter, or a tone, sliding from one pitch to another
+  shot({ at = 0, len, gain, from, to, noise, q = 0.8, type = 'bandpass', rise = 0.005, pan = 0 }) {
+    const x = this.ctx, t = x.currentTime + at, g = x.createGain(), src = noise ? x.createBufferSource() : x.createOscillator();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + rise); g.gain.exponentialRampToValueAtTime(gain * 0.06, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.05);
+    let f = src.frequency, tail = src;
+    if (noise) { src.buffer = this.noise; src.loop = true; const b = x.createBiquadFilter(); b.type = type; b.Q.value = q; f = b.frequency; tail = src.connect(b); }
+    f.setValueAtTime(from, t); f.exponentialRampToValueAtTime(to, t + len);
+    tail = tail.connect(g); if (x.createStereoPanner) { const p = x.createStereoPanner(); p.pan.value = pan; tail = tail.connect(p); }
+    tail.connect(this.master); const send = x.createGain(); send.gain.value = 0.35; tail.connect(send).connect(this.verb);
+    noise ? src.start(t, Math.random()) : src.start(t); src.stop(t + len + 0.06);
+  }
+
+  takeOff(k, pan) {
+    this.shot({ noise: true, len: 0.9, gain: 3 * k, from: 500, to: 3600, rise: 0.05, pan });            // the jets
+    this.shot({ noise: true, at: 0.16, len: 0.35, gain: 2 * k, from: 2600, to: 900, pan });              // and a second puff
+    this.shot({ len: 0.4, gain: 1.6 * k, from: 95, to: 45, pan });                                         // the car leaving the ramp
+  }
+
+  landing(k, pan, hard) {
+    const h = hard ? 1.3 : 1;
+    this.shot({ len: 0.55, gain: 3.6 * k * h, from: 120, to: 34, rise: 0.004, pan });                      // the weight coming down
+    this.shot({ noise: true, len: 0.16, gain: 3.4 * k * h, from: 900, to: 220, type: 'lowpass', pan });    // the crunch
+    this.shot({ len: 0.09, gain: 0.7 * k * h, from: 640, to: 300, pan });                                 // the suspension
+    this.shot({ noise: true, at: 0.03, len: hard ? 0.8 : 0.45, gain: 1.5 * k * h, from: 2900, to: 1700, q: 3, pan });   // the tyres biting
+  }
+
   // once a frame: race, the world (car positions), the camera, the followed car and the camera mode
   update(race, world, camera, selId, mode, speed) {
     if (!this.on || !this.ctx || !race) return;
@@ -123,6 +169,7 @@ export class Sound {
       near.push([d, c, p]);
     }
     near.sort((a, b) => a[0] - b[0]);
+    if (race.track.gap) this.jumps(race, world, near, selId, rx, rz, cp, t, paused);
     const pick = near.slice(0, this.voices.length);
     const ids = new Set(pick.map((n) => n[1].id));
     // keep voices on cars that are still near, so notes don't jump between cars
@@ -172,6 +219,7 @@ export class Sound {
       let vol = cockpit ? 0.5 : 0.8 / (1 + (d / 26) ** 2) * (sel ? 1.25 : 1);
       vol *= 0.55 + 0.45 * load;
       if (v.cut > 0) vol *= 0.3;
+      if (this.flying?.has(c.id) || (sel && t < this.thud)) vol *= 0.35;   // off the ground, and as it lands, the engine gives way
       if (paused) vol = 0;
       if (!Number.isFinite(vol)) vol = 0;
       v.out.gain.setTargetAtTime(vol, t, v.cut > 0 ? 0.008 : 0.05);

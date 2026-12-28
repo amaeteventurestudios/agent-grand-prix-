@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { sampleTrack } from './track.js';
 import { loadGLB } from './cars.js';
+import { SUIT_GLSL, numberSheet } from './suits.js';
 
 const tmp = {}, tmp2 = {};
 const UP = new THREE.Vector3(0, 1, 0);
@@ -34,7 +35,7 @@ export class Ceremony {
     this.rosewater = /^(Bahrain|Saudi Arabia|Qatar|UAE)$/.test(venue?.country || '');
     const T = world.T, P = T.pit;
     this.T = T; this.P = P; this.sd = P.side;
-    this.top = race.result.filter((x) => !x.dnf).slice(0, 3).map((x, k) => ({ k, car: x.car, team: x.car.team, name: x.car.name, code: x.car.code }));
+    this.top = race.result.filter((x) => !x.dnf).slice(0, 3).map((x, k) => ({ k, car: x.car, team: x.car.team, num: x.car.num, name: x.car.name, code: x.car.code }));
     // each car's box; a team with both cars on the podium parks the second one behind the first
     const teams = new Set();
     for (const d of this.top) {
@@ -209,20 +210,29 @@ export class Ceremony {
       if (this.over) return;
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
       mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `
-          vColor = vec4(color.rgb, 1.0);
+        // the suit takes the team colour with the driver's number on it, and the helmet is gold
+        sh.uniforms.uSheet = { value: numberSheet() };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; attribute float aNum; varying vec3 vRest; varying float vNum;')
+          .replace('#include <color_vertex>', `
+          vRest = rest; vNum = color.a > 0.5 ? aNum : -1.0; vColor = vec4(color.rgb, 1.0);
           #ifdef USE_INSTANCING_COLOR
             vColor.rgb = mix(color.rgb, color.rgb * instanceColor.rgb, color.a);
-          #endif`);
+          #endif
+          if (color.a < 0.5 && color.r > 0.6 && rest.y > 1.35) vNum = -2.0;`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSheet; varying vec3 vRest; varying float vNum;' + SUIT_GLSL)
+          .replace('#include <color_fragment>', '#include <color_fragment>\nif (vNum > -0.5) diffuseColor.rgb = numberOn(diffuseColor.rgb, vRest, floor(vNum + 0.5), uSheet); else if (vNum < -1.5) diffuseColor.rgb = GOLD;');
       };
-      mat.customProgramCacheKey = () => 'agp-driver';
+      mat.customProgramCacheKey = () => 'agp-driver-2';
       scene.updateMatrixWorld(true);
       this.figs = {}; this.figM = {};
       for (const p of POSES) {
         const node = scene.getObjectByName('driver_' + p), o = node && (node.isMesh ? node : node.getObjectByProperty('isMesh', true));
         if (!o) continue;
         this.figM[p] = o.matrixWorld.clone();
-        const im = new THREE.InstancedMesh(o.geometry, mat, 3);
+        const g = o.geometry, at = g.attributes.position, rest = new Float32Array(at.count * 3), v = new THREE.Vector3();
+        for (let i = 0; i < at.count; i++) v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).toArray(rest, i * 3);
+        g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setAttribute('aNum', new THREE.InstancedBufferAttribute(new Float32Array(3), 1));
+        const im = new THREE.InstancedMesh(g, mat, 3);
         im.castShadow = true; im.frustumCulled = false; im.count = 0;
         this.group.add(im); this.figs[p] = im;
       }
@@ -236,6 +246,7 @@ export class Ceremony {
     this.m4.compose(d.pos, this.q, this.v3.set(1.1, 1.1, 1.1)).multiply(this.figM[d.pose] || this.figM.stand);
     this.c ||= new THREE.Color();
     im.setMatrixAt(k, this.m4); im.setColorAt(k, this.c.set(d.team.c1));
+    const n = im.geometry.attributes.aNum; n.setX(k, (d.num || 0) % 100); n.needsUpdate = true;
   }
   // a point in a driver's own frame (x forward, y up, z to the right), in the world
   hand(d, x, y, z, out = new THREE.Vector3()) {

@@ -105,7 +105,7 @@ const box = (a, r) => {   // running mean over 2r+1 samples of a closed loop
 };
 
 // lay the pieces end to end on the map (1 m steps); la and lb are the lengths of the two free straights
-function plan(make, la, lb, smooth) {
+function plan(make, la, lb, smooth, turn = 0) {
   const J = JUMP, kap = [], seg = [], P = make(), frac = [];
   P.forEach((p, n) => {
     const jl = J.ramp + J.gap + J.land + J.level;
@@ -119,31 +119,32 @@ function plan(make, la, lb, smooth) {
   });
   // the free straights are whole metres in steps; the remainder shows up as a tiny closing error, spread later
   const k = smooth ? box(box(Float64Array.from(kap), 28), 28) : kap;
-  const N = k.length, x = new Float64Array(N + 1), z = new Float64Array(N + 1); let h = 0;
+  const N = k.length, x = new Float64Array(N + 1), z = new Float64Array(N + 1); let h = turn * D;
   for (let i = 0; i < N; i++) { const m = h + k[i] / 2; x[i + 1] = x[i] + Math.cos(m); z[i + 1] = z[i] + Math.sin(m); h += k[i]; }
   return { P, k, seg, N, x, z, ex: x[N], ez: z[N] };
 }
 
-function close(make, la = 700, lb = 400) {
+function close(make, turn, la = 700, lb = 400) {
   for (let it = 0; it < 12; it++) {
-    const p = plan(make, la, lb, true), q = plan(make, la + 20, lb, true), r = plan(make, la, lb + 20, true);
+    const p = plan(make, la, lb, true, turn), q = plan(make, la + 20, lb, true, turn), r = plan(make, la, lb + 20, true, turn);
     const a = (q.ex - p.ex) / 20, b = (r.ex - p.ex) / 20, c = (q.ez - p.ez) / 20, d = (r.ez - p.ez) / 20, det = a * d - b * c;
     la -= (d * p.ex - b * p.ez) / det; lb -= (a * p.ez - c * p.ex) / det;
     if (Math.hypot(p.ex, p.ez) < 1) break;
   }
   if (la < 60 || lb < 60) throw new Error(`the lap does not close: ${la} ${lb}`);
-  return plan(make, Math.round(la), Math.round(lb), true);
+  return plan(make, Math.round(la), Math.round(lb), true, turn);
 }
 
 // one closed loop. line: the piece it is measured from and how far along that is; y0: its height there; level: where
-// what the rounding leaves over in height is put back
-function loop(make, { step, levels, y0: first = 0, line, even }) {
-  const Y = (n) => (n - 1) * step, M = close(make), { P, N: n0 } = M;
+// what the rounding leaves over in height is put back; turn: the way it sets off, in degrees. make is a list of pieces, or
+// a way that is already laid out: { x, z, N, P, bank, low } (js/sky/raise.js makes one from a flat circuit)
+export function loop(make, { step, levels, y0: first = 0, line, even, turn = 0 }) {
+  const Y = (n) => (n - 1) * step, M = typeof make === 'function' ? close(make, turn) : make, { P, N: n0 } = M;
   for (let i = 0; i <= n0; i++) { M.x[i] -= M.ex * i / n0; M.z[i] -= M.ez * i / n0; }
 
   // slope along the lap: even over each climb or drop, softened at both ends; the jump is written exactly
-  const slope = new Float64Array(n0), J = JUMP; let at = 1;
-  const jp = P.find((p) => p.jump) || { i0: 0, i1: 0 }, tanR = Math.tan(J.rise * D), tanF = Math.tan(J.fall * D);
+  const slope = new Float64Array(n0); let at = 1;
+  const jp = P.find((p) => p.jump) || { i0: 0, i1: 0 }, J = jp.J || JUMP, tanR = Math.tan(J.rise * D), tanF = Math.tan(J.fall * D);
   const jumpDy = tanR * J.ramp / 2 + (tanR - tanF) * J.gap / 2 - tanF * J.land - tanF * J.level / 2;
   let y0 = first; const levelOf = new Uint8Array(n0); let li = 0;
   P.forEach((p, n) => {
@@ -171,14 +172,15 @@ function loop(make, { step, levels, y0: first = 0, line, even }) {
     if (p.bank) for (let i = p.i0; i < p.arcEnd; i++) bankT[i] = Math.sign(p.deg) * p.bank * D;
     if (p.roll) for (let i = p.i0; i < p.i1; i++) { const t = ease((i - p.i0 + 0.5) / (p.i1 - p.i0)); roll0[i] = Math.PI * (p.roll[0] + (p.roll[1] - p.roll[0]) * t); }
   }
-  const bank = box(box(bankT, 34), 34);
+  const bank = M.bank || box(box(bankT, 34), 34);
 
   // walk it in 3D and cut it into exact metres
   const y = new Float64Array(n0 + 1); for (let i = 0; i < n0; i++) y[i + 1] = y[i] + sl[i];
   // near the ground a banked corner is lifted, so that its low edge stays above the pavement
-  if (P.some((p) => p.id === 'last')) {
-    const at = (id) => P.find((p) => p.id === id).i0, home0 = at('home') + HOME, need = new Float64Array(n0), wide = new Float64Array(n0);
-    for (const [from, to] of [[at('last'), home0], [at('quay1') - 60, at('town1')]]) {
+  const at0 = (id) => P.find((p) => p.id === id).i0, low = M.low || (P.some((p) => p.id === 'last') ? [[at0('last'), at0('home') + HOME], [at0('quay1') - 60, at0('town1')]] : null);
+  if (low) {
+    const home0 = at0(line[0]) + line[1], need = new Float64Array(n0), wide = new Float64Array(n0);
+    for (const [from, to] of low) {
       for (let i = from; i < to; i++) if (Math.abs(bank[i]) > 0.002) need[i] = Math.max(0, Math.sin(Math.abs(bank[i])) * 11.4 + 0.1 - (y[i] - y[home0]));
       for (let i = from; i < to; i++) for (let d = -56; d <= 56; d += 2) wide[i] = Math.max(wide[i], need[clamp(i + d, 0, n0 - 1)]);
     }
@@ -245,14 +247,23 @@ function speeds(T, { top, lat, slow = null }) {
   for (let i = 0; i < N; i++) T.straight[i] = Math.abs(T.k[i]) < 1 / 700 && v[i] > (T.kind === 1 ? 45 : 60) && !T.free[i] ? 1 : 0;
 }
 
+// Detroit's three loops: the road, the way through the air, which comes down exactly over the landing platform, and the
+// boats' course, which runs past the pier the aircraft leave from
+const DETROIT = {
+  road: (o) => loop(ROAD, { ...o, line: ['home', HOME], even: ['west', 'north'] }), yard: (T) => T.marks.pad[0] + 100,
+  air: (o) => loop(SKYWAY, { ...o, y0: -5, line: ['pier', 134], even: ['cross', 'along'] }), pad: (A) => A.marks.final[0] + 150,
+  water: (o) => loop(RIVER, { ...o, y0: WATER_Y, line: ['dock', 660], even: ['far1', 'far4'] }),
+  // land everywhere but the river; east of the start straight the river comes further in
+  land: (x, z) => Math.max(Math.min(50 - z, x < 300 ? 1e9 : NEAR_SHORE - z), z - 950),
+};
+
+// venue.course: another place's loops, made the same way (js/sky/lagos.js)
 export function skyTrack(venue = SKY) {
-  const step = venue.topFeet * FT / Math.max(...venue.levels), levels = venue.levels, vmax = VMAX * venue.vmax;
-  // the road; its start line is on the home straight, far enough along it for the pit lane
-  const T = loop(ROAD, { step, levels, line: ['home', HOME], even: ['west', 'north'] }), N = T.N, { marks } = T, { lip, touch } = marks;
-  // the way through the air comes down exactly over the landing platform, and the boats' course runs past the pier it leaves from
-  const yard = Math.round(marks.pad[0] + 100), A = loop(SKYWAY, { step, levels, y0: -5, line: ['pier', 134], even: ['cross', 'along'] }), pad = Math.round(A.marks.final[0] + 150);
+  const step = venue.topFeet * FT / Math.max(...venue.levels), levels = venue.levels, vmax = VMAX * venue.vmax, C = venue.course || DETROIT, o = { step, levels };
+  const T = C.road(o), N = T.N, { marks } = T, { lip, touch } = marks;
+  const yard = Math.round(C.yard(T)), A = C.air(o), pad = Math.round(C.pad(A));
   shift(A, pad, T.x[yard] + T.wx[yard] * YARD_OFF, T.y[yard], T.z[yard] + T.wz[yard] * YARD_OFF);
-  const B = loop(RIVER, { step, levels, y0: WATER_Y, line: ['dock', 660], even: ['far1', 'far4'] });
+  const B = C.water(o);
   shift(B, 0, A.x[0] - A.wx[0] * BOAT_OFF, WATER_Y, A.z[0] - A.wz[0] * BOAT_OFF);
   T.legs = [B, A, T]; B.kind = 1; A.kind = 2; T.kind = 0;
   const change = (s) => ({ s, a: s - 24, b: s + PITCH * (ROWS - 1) + 24 });
@@ -296,8 +307,7 @@ export function skyTrack(venue = SKY) {
   }
   const turnAt = new Int16Array(N).fill(-1);
   apex.forEach((ai, n) => { for (let q = -30; q <= 6; q++) turnAt[(ai + q + N) % N] = n; });
-  // land everywhere but the river; east of the start straight the river comes further in
-  T.land = (x, z) => Math.max(Math.min(50 - z, x < 300 ? 1e9 : NEAR_SHORE - z), z - 950);
+  T.land = C.land;
   // the race engine reads the three loops from one set of arrays: the car's first, then the boats', then the aircraft's
   T.base = [N, N + B.N, 0]; T.turnAt = turnAt;
   for (const L of [B, A]) { L.turnAt = new Int16Array(L.N).fill(-1); Object.assign(L, { half, width, L: L.N, sky: true }); }

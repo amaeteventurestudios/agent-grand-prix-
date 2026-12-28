@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clamp } from '../rng.js';
 import { loadGLB } from '../cars.js';
+import { SUIT_GLSL, numberSheet } from '../suits.js';
 
 const SIZE = 1.22, STRIDE = 2.1;                 // drawn to go with the cars; metres on the ground for two steps
 export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -41,23 +42,33 @@ export class Racers {
       // each bone as it was built: where it sits and which way it points, in the figure's own space (the file's
       // inverse matrices also unpack its compressed points, so they are no use for this)
       this.bind = S.bones.map((b, i) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); b.matrixWorld.decompose(p, q, new THREE.Vector3()); return { name: b.name, p, q, par: ix.has(b.parent?.name) ? ix.get(b.parent.name) : -1 }; });
-      this.inv = S.boneInverses; this.ready = true;
+      this.inv = S.boneInverses;
+      // every point as it is on the figure standing, for the number on its back
+      const g0 = mesh.geometry, p = g0.attributes.position, si = g0.attributes.skinIndex, at = this.bind.map((b, i) => new THREE.Matrix4().compose(b.p, b.q, new THREE.Vector3(1, 1, 1)).multiply(this.inv[i])), rest = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) v1.fromBufferAttribute(p, i).applyMatrix4(at[si.getX(i)]).toArray(rest, i * 3);
+      g0.setAttribute('rest', new THREE.BufferAttribute(rest, 3));
+      // the file's triangles must face outwards, or you see the inside of the far half of the figure
+      const tri = g0.index, R = (k, v) => v.fromArray(rest, tri.getX(k) * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let vol = 0;
+      for (let k = 0; k < tri.count; k += 3) vol += R(k, a).dot(R(k + 1, b).cross(R(k + 2, c)));
+      if (vol < 0) for (let k = 0; k < tri.count; k += 3) { const t = tri.getX(k); tri.setX(k, tri.getX(k + 1)); tri.setX(k + 1, t); }
+      this.ready = true;
     }).catch((e) => console.warn('the racers failed to load', e));
   }
   begin() { this.n = 0; }
 
-  material({ c1, c2 }) {
-    const key = c1 + c2; if (this.mats.has(key)) return this.mats.get(key);
+  material({ c1, c2, num = 0 }) {
+    const key = c1 + c2 + num; if (this.mats.has(key)) return this.mats.get(key);
     const m = new THREE.MeshStandardMaterial({ map: this.mask, normalMap: this.normal, vertexColors: true, roughness: 0.75, metalness: 0, envMap: this.world.carShared?.env.texture || null, envMapIntensity: 0.9 });
     m.normalScale.set(1, -1);
     const a = new THREE.Color(c1), b = new THREE.Color(c2);
     m.onBeforeCompile = (s) => {
-      s.uniforms.uA = { value: a }; s.uniforms.uB = { value: b };
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uA;\nuniform vec3 uB;')
-        .replace('#include <color_fragment>', '').replace('#include <map_fragment>', 'vec3 mk = texture2D(map, vMapUv).rgb; diffuseColor.rgb = uA * mk.r + uB * mk.g + vec3(mk.b);')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.78, 0.1, vColor.r);');
+      s.uniforms.uA = { value: a }; s.uniforms.uB = { value: b }; s.uniforms.uNum = { value: num % 100 }; s.uniforms.uSheet = { value: numberSheet() };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uA;\nuniform vec3 uB;\nuniform float uNum; uniform sampler2D uSheet; varying vec3 vRest;' + SUIT_GLSL)
+        .replace('#include <color_fragment>', '').replace('#include <map_fragment>', 'vec3 mk = texture2D(map, vMapUv).rgb; diffuseColor.rgb = uA * mk.r + uB * mk.g + vec3(mk.b); float shell = step(0.5, vColor.r) * step(vColor.r, 0.88); diffuseColor.rgb = mix(numberOn(diffuseColor.rgb, vRest, uNum, uSheet), GOLD, shell);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.78, 0.1, vColor.r);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness + 0.25 * shell;');
     };
-    m.customProgramCacheKey = () => 'agp-racer-1'; this.mats.set(key, m); return m;
+    m.customProgramCacheKey = () => 'agp-racer-2'; this.mats.set(key, m); return m;
   }
   make() {
     const bones = this.bind.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.matrixAutoUpdate = false; return o; });
