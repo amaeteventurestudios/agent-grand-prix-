@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sampleTrack } from './track.js';
 import { ribbon, vcolor, CAR_SCALE } from './world.js';
 import { loadGLB } from './cars.js';
+import { CREW_DARK } from './suits.js';
 import { facade, facadeMaterial } from './kit.js';
 
 const col = (h) => new THREE.Color(h);
@@ -209,7 +210,7 @@ export class Paddock {
     this.tyres.castShadow = true;
     this.group.add(this.tyres);
 
-    // the crew: overalls in team colours, white helmets
+    // the crew: dark overalls, helmets in the team colour (js/suits.js says why)
     // a person facing +x: legs, overalls with arms, gloves (vertex colour times the team colour)
     const piece = (w, h, d, x, y, z, shade) => {
       const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z);
@@ -232,7 +233,7 @@ export class Paddock {
     teams.forEach((t, ti) => {
       for (let j = 0; j < CREW; j++) {
         const i = ti * CREW + j;
-        this.bodies.setColorAt(i, col(j === 15 ? '#ff7a1a' : t.c1));
+        this.bodies.setColorAt(i, col(CREW_DARK)); this.helmets.setColorAt(i, col(j === 15 ? '#ff7a1a' : t.c1));
         const [a, l] = this.slot('idle', j);
         this.crew.push({ team: t, j, a, l, y: 0, face: 0 });
       }
@@ -250,15 +251,16 @@ export class Paddock {
     loadGLB('people/crew').then((scene) => {
       if (this.disposed) return;
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-      // overalls (vertex alpha 1) take the team colour; helmets, visors, gloves and boots keep their own
+      // overalls (vertex alpha 1) are dark; the helmet's white shell takes the team colour; visors, gloves and boots keep their own
       mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `
+        sh.uniforms.uDark = { value: col(CREW_DARK) };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uDark;').replace('#include <color_vertex>', `
           vColor = vec4(color.rgb, 1.0);
           #ifdef USE_INSTANCING_COLOR
-            vColor.rgb = mix(color.rgb, color.rgb * instanceColor.rgb, color.a);
+            vColor.rgb = color.a > 0.5 ? color.rgb * uDark : color.r > 0.6 ? color.rgb * instanceColor.rgb : color.rgb;
           #endif`);
       };
-      mat.customProgramCacheKey = () => 'agp-crew';
+      mat.customProgramCacheKey = () => 'agp-crew-2';
       const n = this.crew.length;
       this.figs = {}; this.figM = {};
       scene.updateMatrixWorld(true);

@@ -121,7 +121,7 @@ export class Race {
   constructor(opts) {
     Object.assign(this, { track: opts.track, venue: opts.venue, seed: opts.seed, laps: opts.laps });
     // the raised track is three loops, one after the other (js/sky/route.js); its tyres only do the laps on the road
-    if (this.track.legs) { this.route = route(this.track, opts.laps); this.laps = this.route.laps; this.stops = new Stops(this.track, this.route); }
+    if (this.track.legs) { this.route = route(this.track, opts.laps, opts.part); this.laps = this.route.laps; this.stops = new Stops(this.track, this.route); }
     this.roadLaps = this.route ? this.route.count[2] : this.laps;
     this.life = tyreLife(this.roadLaps);
     this.carW = opts.track.sky ? 3.5 : CAR_W;     // on the raised track there is always daylight between two cars
@@ -172,9 +172,21 @@ export class Race {
       if (e.stops && e.stops.length && isDry(car.tyre.c)) { car.stopsLeft = e.stops.slice(1); car.plan = { lap: e.stops[0].lap, next: e.stops[0].tyre }; }
       return car;
     });
+    if (this.route && this.route.part) this.gridOf(this.route.part);
     this.byId = new Map(this.cars.map((c) => [c.id, c]));
     this.order = this.cars.slice();
     this.wearMul = this.venue.wear || 1;
+  }
+
+  // a race in the air or on the road alone. The aircraft wait on their pads, drivers aboard, and lift off front row
+  // first; the cars line up on the grid like any other race.
+  gridOf(part) {
+    for (const c of this.cars) {
+      c.swapN = part; if (part === 2) { c.landed = true; continue; }
+      const back = 9 - Math.floor(c.i / 2) % 10;
+      c.dist = c.prevDist = this.route.slot(0, c.i); c.loop = Math.floor(c.dist / LOOP); c.react += back * 0.45;
+      c.swapK = 0; c.swapAt = back * 0.01; c.swapLen = STOPS[0].sec; c.swapT = LIFTOFF + 0.3; c.fresh = 0;
+    }
   }
 
   emit(type, text, car, extra) {
@@ -210,7 +222,7 @@ export class Race {
   // The dry plan: which lap to stop and what to fit.
   planStops(car) {
     const laps = this.roadLaps, c = car.tyre.c, wm = this.venue.wear || 1, b = car.traits.brain;
-    if (!isDry(c)) return { lap: null, next: null };
+    if (!isDry(c) || !laps) return { lap: null, next: null };
     const life = LIFE[c] * this.life / wm, k = this.life;
     let lap = Math.round(Math.min(life * (0.72 + 0.12 * b), laps * (c === 'S' ? 0.42 : c === 'M' ? 0.55 : 0.68)));
     lap = clamp(lap + this.r.int(-1, 1) * (b < 0.7 ? 1 : 0), 1, laps - 1);
@@ -233,6 +245,7 @@ export class Race {
   command(id, cmd, from = 'principal') {
     const car = this.byId.get(id); if (!car || car.finished || car.dnf) return false;
     if (!this.may(car, from, cmd)) return false;
+    if (cmd.box && !this.onRoad(car)) return false;          // only the car has tyres and a pit lane
     this.commands.push(from === 'principal' ? { tick: this.tick, id, cmd } : { tick: this.tick, id, cmd, from });
     if (cmd.pace) car.pace = cmd.pace;
     if (cmd.ers) car.ersMode = cmd.ers;
@@ -335,13 +348,13 @@ export class Race {
       let boost = 1;
       // deploying (BOOST): a real kick on the straights, and some help out of the corners too
       if (car.boostT > 0) car.boostT = car.ers > 0 && !car.pit ? car.boostT - dt : 0;
-      if (car.boostT > 0) { boost = str ? 1.12 : 1.06; car.ers -= (str ? 0.02 : 0.012) * dt; if (T.sky) boost = 1 + KICKS[Math.max(0, kickOf(car))] / 20 * (str ? 0.22 : 0.1); }
+      if (car.boostT > 0) { boost = str ? 1.12 : 1.06; car.ers -= (str || !road ? 0.02 : 0.012) * dt; if (T.sky) boost = 1 + KICKS[Math.max(0, kickOf(car))] / 20 * (str ? 0.22 : 0.1); }
       else if (car.ersMode === 'deploy' && car.ers > 0) { boost = str ? 1.065 : 1.02; car.ers -= (str ? 0.018 : 0.01) * dt; }
       // Balanced keeps a reserve: under 40% it stops spending and lets the corners charge it back,
       // so the battery is there for BOOST when you want it
       else if (car.ersMode === 'balanced' && str && car.ers > 0.4) { const k = d ? d.deploy : 1; boost = 1 + 0.01 * k; car.ers -= 0.011 * k * dt; }
       else if (car.ersMode === 'harvest') { boost = 0.994; car.ers += 0.024 * dt; }
-      car.ers = clamp(car.ers + (str ? 0 : 0.013 * dt), 0, 1);
+      car.ers = clamp(car.ers + (str || (!road && car.boostT > 0) ? 0 : 0.013 * dt), 0, 1);   // (no brakes to charge from on the water or in the air)
       // the raised track: suction on the walls and upside down drains the battery, downhill fills it. With
       // nothing left a car still holds on, but only by backing off
       let hang = 1;
@@ -569,7 +582,7 @@ export class Race {
       if (car.failing) {
         latT = car.failing.side * wide(T, 4);
         car.failing.v = Math.max(0, car.failing.v - 6 * dt);
-        if (car.failing.v <= 0.5 && (car.pit || Math.abs(car.lat - latT) < 0.6)) this.retire(car);
+        if (car.failing.v <= 0.5 && !(T.sky && !car.pit && (car.v > 3 || T.hold[i] || T.gap[i])) && (car.pit || Math.abs(car.lat - latT) < 0.6)) this.retire(car);
       }
       if (car.finished) latT = T.ideal[i] * 0.5;
       if (car.pit) latT = car.pitLat;   // a car that takes the flag in the pit lane stays in it
@@ -630,7 +643,7 @@ export class Race {
   timing(car) {
     const lp = this.lapN(car.prevDist), ln = this.lapN(car.dist);
     // on the raised track only whole laps of the road count for the fastest lap
-    const fair = this.route ? ln > this.laps - this.roadLaps + 1 : ln >= 2;
+    const fair = this.route && this.route.part === undefined ? ln > this.laps - this.roadLaps + 1 : ln >= 2;
     const loop = Math.floor(car.dist / LOOP);
     if (loop > car.loop) {
       car.loop = loop;
@@ -848,6 +861,7 @@ export class Race {
 
   // dry races need two different dry compounds, unless a wet tyre was used
   ruleMet(car) {
+    if (!this.roadLaps) return true;
     if (car.used.some((c) => !isDry(c))) return true;
     return new Set(car.used).size >= 2;
   }
@@ -879,6 +893,8 @@ export class Race {
       // nobody pulls out, or takes off, in front of somebody already coming past
       const c = STOPS[car.swapK], hold = c.to === 2 ? LIFTOFF : dt, wait = car.swapT >= hold && car.swapT - dt < hold && this.passing(car);
       if (!wait) car.swapT -= dt; else { car.swapLen += dt; car.swapT = Math.max(car.swapT, hold); }
+      // every machine has its own battery, full when the driver gets in, and a boost ends with the machine it was for
+      if (this.placeOf(car).p?.inB) { if (car.fresh !== car.swapK) { car.fresh = car.swapK; car.boostT = 0; } car.ers = 1; }
       return 0;
     }
     const k = car.swapN || 0; if (car.swapT <= 0 && k === STOPS.length && !car.landed) { car.landed = true; this.toRoad(car); }
@@ -1021,7 +1037,7 @@ export class Race {
 
   // a touch while overtaking: usually just lost time, sometimes a car is out
   contact(car, o) {
-    if (this.track.sky) { if (this.track.free[Math.floor(this.at(car))]) return; }
+    if (this.track.sky) { const free = (c) => this.track.free[Math.floor(this.at(c))]; if (free(car) || free(o)) return; }
     const r = this.r;
     const victim = r() < 0.5 ? car : o, other = victim === car ? o : car;
     // a full Grand Prix has many more fights, so fewer touches end in the wall (the same draw either way)

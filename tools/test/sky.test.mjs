@@ -95,4 +95,21 @@ ok('Lagos: a short race finishes, with two changes each', () => {
   let k = 0; while (!R.done && k++ < 20 * 1300) { R.step(); for (const c of R.cars) if (c.dnf && R.onRoad(c)) { const i = Math.floor(R.at(c)); assert(!G.gap[i] && !G.hold[i]); } }
   assert(R.done); assert(R.cars.filter((c) => !c.dnf).length >= 14); assert(R.cars.some((c) => c.tele.jumps >= 3)); for (const c of R.cars) if (!c.dnf) assert.equal(c.swapN, 2);
 });
+ok('every machine starts with a full battery and no boost left over, and nobody boxes before the car', () => {
+  const R = setupRace({ venue: LAGOS, seed: 7, team: DEFAULT_TEAM, laps: 7, car: 'hypercar' }).make(), c = R.byId.get('you-0'); R.start();
+  const seen = []; let was = 0, low = 1, k = 0;
+  while (!c.landed && !c.dnf && k++ < 20 * 900) {
+    if (k % 100 === 0) { R.command('you-0', { boost: 12 }); if (!R.onRoad(c)) { assert.equal(R.command('you-0', { box: 'S' }), false); assert(!c.pitReq); } }
+    R.step(); low = Math.min(low, c.ers); if (was > 0 && !(c.swapT > 0)) seen.push([low, c.ers]); if (!(c.swapT > 0) && was > 0) low = 1; was = c.swapT;
+  }
+  assert.equal(seen.length, 2); for (const [before, after] of seen) assert(before < 0.6 && after > 0.97, `${before} ${after}`);
+});
+ok('races on the water, in the air or on the road alone: nobody changes machines, only cars pit, and the short ones take 5 to 11 minutes', () => {
+  for (const venue of [SKY, LAGOS]) for (const [part, laps] of [[0, 14], [1, 14], [2, 7]]) {
+    const R = setupRace({ venue, seed: 5, team: DEFAULT_TEAM, laps, part, car: 'hypercar' }).make(); R.start();
+    let k = 0; while (!R.done && k++ < 20 * 1000) { R.step(); if (k % 50 === 0) for (const c of R.cars) assert.equal(R.legOf(c), part); }
+    assert(R.done && R.flagT > 300 && R.flagT < 660, `${venue.city} ${part}: ${R.flagT}`); assert(R.cars.filter((c) => c.finished).length >= 14);
+    assert.equal(R.laps, [2, 4, 4][part]); assert.equal(R.cars.some((c) => c.stops), part === 2); assert(R.cars.every((c) => !c.penalty || part === 2));
+  }
+});
 console.log(`sky: ${n} checks passed`);

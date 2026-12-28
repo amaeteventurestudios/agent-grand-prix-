@@ -107,6 +107,7 @@ export class Cams {
 
   setMode(m) {
     this.mode = m; this.oYaw = this.oPitch = 0; this.oZoom = 1;
+    this.camera.up.set(0, 1, 0);      // (the raised track's cameras may have left it leaning)
     this.camera.near = m === 'overview' ? 4 : m === 'fpv' ? 0.08 : m === 'live' ? 1 : 0.5;
     this.camera.updateProjectionMatrix();
     this.controls.enabled = m === 'overview';

@@ -556,7 +556,7 @@ export class SkyWorld extends World {
           const near = 1.15 - camera.position.distanceTo(p) / 150; if (near > 0) spray(this.mist, this.water, ob, it.group, BOAT_SCALE, c.v, dt < 0.2 ? dt * (opts.speed || 1) : 0, Math.min(1, near) * (this.lite ? 0.35 : 1));
         }
       }
-      if (ob.swap && !ob.swap.inB && camera.position.distanceToSquared(g.position) < 26000) this.act(ob, L);
+      if (ob.swap && !ob.swap.inB && camera.position.distanceToSquared(g.position) < 26000) this.act(ob, { ...L, num: c.num });
       // the jump: air from under the car, and sparks when it touches down
       if (dt > 0 && dt < 1 && ob.kind === CAR && !c.dnf) { const s = ob.s, m = T.marks, f = s >= m.lip && s < m.touch ? (s - m.lip) / (m.touch - m.lip) : -1; if (camera.position.distanceToSquared(g.position) < 90000) jets(this.airJets, this.grit, ob, g, CAR_SCALE, f, c.v, dt * (opts.speed || 1), (ob.jumpF ?? -1) >= 0 && f < 0); else ob.jumpF = f; }
     }

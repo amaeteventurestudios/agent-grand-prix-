@@ -1756,7 +1756,8 @@ html.dk .sec-tick { left: 16px; bottom: 74px; }
 .sky-show p { margin: 0; padding: 5px 12px; border-radius: 999px; background: rgb(8 14 28 / .72); color: #fff; font: 600 14px var(--f-ui); }
 .sky-show div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 10px; }
 .sky-show .chip { pointer-events: auto; }
-.sky-home .seg { margin: 6px 0 14px; }
+.sky-home .seg { margin: 4px 0 12px; }
+.sky-home .sky-row h3 { margin: 0; font-size: 13px; opacity: .75; }
 .sky-more { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 12px 0 0; }
 .sky-more a { padding: 8px 0; color: inherit; text-underline-offset: 3px; }
 

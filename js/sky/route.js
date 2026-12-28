@@ -14,7 +14,10 @@ export const rowOf = (i) => PITCH * (Math.floor(i / 2) % ROWS);
 const mod = (a, n) => ((a % n) + n) % n;
 const NEAR = 0.05;
 
-export function route(T, laps) {
+// part: leave it out for the whole race, or 0, 1 or 2 for a race on the water, in the air or on the road alone. Nobody
+// changes machines then: the stops lie behind everybody, or are never reached.
+export function route(T, laps, part) {
+  if (part === 0 || part === 1 || part === 2) return single(T, laps, part);
   const n = Math.max(1, Math.round(laps / 7)), [B, A] = T.legs, count = SHARE.map((k) => k * n);
   const up = count[0] * B.N, land = up + (count[1] - 1) * A.N + A.land, jump = mod(T.yard - land, T.N);
   // a platform late in the lap is where the cars come in to start their first one: it is not a lap by itself
@@ -36,6 +39,20 @@ export function route(T, laps) {
     name: (k) => { const g = k > before[2] ? 2 : k > before[1] ? 1 : 0; return { leg: g, lap: k - before[g], of: count[g], text: LEG_NAMES[g] }; },
     // seconds from distance d to the flag at an ordinary pace
     left: (d) => { const w = [[0, up, B], [up, land, A], [land + jump, end, T]]; let t = 0; for (const [a, b, L] of w) t += Math.max(0, b - Math.max(a, d)) / L.N * L.lapTime * 1.03; return t + (d < up ? 15 : 0) + (d < land ? 13 : 0); },
+  };
+  R.time = R.left(0);
+  return R;
+}
+
+function single(T, laps, part) {
+  const n = SHARE[part] * Math.max(1, Math.round(laps / 7)), L = T.legs[part], end = n * L.N, count = [0, 0, 0]; count[part] = n;
+  const R = {
+    part, count, laps: n, up: part ? 0 : Infinity, land: part === 2 ? 0 : Infinity, jump: 0, end,
+    slot: (k, i) => (k < part ? (part === 1 ? rowOf(i) : -Infinity) : Infinity),
+    leg: () => part, s: (leg, d) => mod(d, L.N), index: (i, d) => T.base[part] + Math.floor(mod(d, L.N)) % L.N,
+    done: (d) => Math.max(0, Math.floor(d / L.N)), mark: (k) => k * L.N,
+    name: (k) => ({ leg: part, lap: k, of: n, text: LEG_NAMES[part] }),
+    left: (d) => Math.max(0, end - Math.max(0, d)) / L.N * L.lapTime * 1.03,
   };
   R.time = R.left(0);
   return R;

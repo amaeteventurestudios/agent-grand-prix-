@@ -48,7 +48,7 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const lite = params.has('lite') || touch;
 // the 2091 practice track (js/sky): only with ?practice, or from practice.html; the rest of the game never sees it
 const PRACTICE = !!window.AGP_PRACTICE || params.has('practice');
-const sky = PRACTICE ? await import('./sky/practice.js') : null, SKY = sky?.site(window.AGP_PRACTICE || params.get('practice'));
+const sky = PRACTICE ? await import('./sky/practice.js') : null; let SKY = sky?.site(window.AGP_PRACTICE || params.get('practice'));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Driver DNA: ?dna=off races with the engine's own driving (the rollback switch)
 const dnaOn = params.get('dna') !== 'off';
@@ -101,7 +101,7 @@ function attract() {
   G.attract = true; G.ended = false; sound.stop(); music.play(1.5); live.clear(); G.room = null; stopListening(); G.lesson = null; lessonCard(null);
   const n = dayNumber(), venue = PRACTICE ? SKY : dailyVenue(n);
   loadVenue(venue);
-  const setup = setupRace({ venue, seed: hashString('attract-' + (G.show ? Date.now() : n)), team: team(), withPlayer: false, laps: PRACTICE ? 7 : 30, car: CAR });
+  const setup = setupRace({ venue, seed: hashString('attract-' + (G.show ? Date.now() : n)), team: team(), withPlayer: false, laps: PRACTICE ? (G.show ? G.laps : 7) : 30, ...(PRACTICE && G.show ? { part: G.part } : {}), car: CAR });
   G.race = setup.make(); G.setup = setup; G.venue = venue; G.evIdx = 0;
   world.setCars(G.race.cars);
   G.race.start();
@@ -119,7 +119,8 @@ function attract() {
 }
 
 // "Just watch" on the practice track: the short race as a show (js/sky/watch.js), over and over until you leave
-function watchSky() {
+function watchSky(laps, part) {
+  G.laps = laps; G.part = part ?? undefined;
   G.show = sky.show({ G, cams, stage, restart: attract, leave: () => { G.show = null; attract(); } });
   G.show.jump(0);
 }
@@ -267,7 +268,8 @@ function resumeRace(saved) {
   const v = venueById(saved.venue); if (!v) return false;
   // a live race is rejoined from its room, which holds every call; the browser's own copy isn't needed
   if (saved.kind === 'live') { readRoom(saved.args.room).then((r) => { if (r && r.you >= 0 && !r.error) liveStart(r); else { live.clear(); attract(); } }); return true; }
-  Object.assign(G, { kind: saved.kind, venue: v, seed: saved.seed, round: saved.round, day: saved.day, laps: saved.laps });
+  Object.assign(G, { kind: saved.kind, venue: v, seed: saved.seed, round: saved.round, day: saved.day, laps: saved.laps, part: saved.args.part });
+  if (PRACTICE && v.sky) SKY = v;
   // a race saved before the new circuits (no layout in it) finishes on the old one
   useLayout(saved.layout || 1);
   startRace(saved.args.startCompounds, saved.args.auto, saved);
@@ -716,7 +718,7 @@ function boxPick(c) {
 // BOX on the race view: one tap boxes the car you're running this lap; tap again to cancel
 function boxBtn(R) {
   const b = $('#boxBtn'), c = R.byId.get(G.mineSel);
-  b.hidden = !c || G.attract;
+  b.hidden = !c || G.attract || !R.onRoad(c);              // a boat and an aircraft have no pit stops
   if (b.hidden) return;
   const req = !!c.pitReq && !c.pit;
   b.classList.toggle('on', req || !!c.pit);
@@ -733,7 +735,7 @@ function boostBtn(R) {
   const b = $('#boost'), c = R.byId.get(G.mineSel);
   b.hidden = !c || G.attract;
   if (b.hidden) return;
-  if (G.boost && R.t >= G.boost.until) { const p = R.byId.get(G.boost.id); if (p.ersMode === 'deploy') R.command(p.id, { ers: G.boost.prev, boost: 0 }); G.boost = null; }
+  if (G.boost && (R.t >= G.boost.until || (R.byId.get(G.boost.id).swapN || 0) !== G.boost.swapN)) { const p = R.byId.get(G.boost.id); if (p.ersMode === 'deploy') R.command(p.id, { ers: G.boost.prev, boost: 0 }); G.boost = null; }
   const e = Math.round(c.ers * 100), on = !!(G.boost && G.boost.id === c.id);
   b.classList.toggle('on', on);
   b.disabled = c.dnf || c.finished || c.pit != null || (!on && e < 8);
@@ -744,7 +746,7 @@ function boostCar(c) {
   const R = G.race;
   if (G.boost && G.boost.id === c.id) { cmd({ ers: G.boost.prev, boost: 0 }, c.id); G.boost = null; return; }
   if (G.boost) { const p = R.byId.get(G.boost.id); if (p.ersMode === 'deploy') R.command(p.id, { ers: G.boost.prev, boost: 0 }); }
-  const prev = c.ersMode === 'deploy' ? 'balanced' : c.ersMode; cmd({ ers: 'deploy', boost: 12 }, c.id); G.boost = { id: c.id, until: R.t + 12, prev }; toast(`⚡ ${c.code}: boost!`);
+  const prev = c.ersMode === 'deploy' ? 'balanced' : c.ersMode; cmd({ ers: 'deploy', boost: 12 }, c.id); G.boost = { id: c.id, until: R.t + 12, prev, swapN: c.swapN || 0 }; toast(`⚡ ${c.code}: boost!`);
   lessonEvent({ type: 'boost', id: c.id });
 }
 $('#boost').addEventListener('click', () => {
@@ -1559,7 +1561,7 @@ function renderControls(force) {
   const R = G.race, el = $('#controls');
   if (G.attract || !R) { el.innerHTML = ''; return; }
   const id = G.mineSel || 'you-0', c = R.byId.get(id);
-  const sig = [id, boxPick(c), !!c.assist, c.pace, c.ersMode, c.battle, c.pitReq, c.pitBy, c.auto, !!c.pit, c.finished, c.dnf, c.tyre.c, R.byId.get('you-0').pos, R.byId.get('you-1').pos, c.order, !!(c.letBy || R.mate(c).letBy), Math.abs(R.byId.get('you-0').pos - R.byId.get('you-1').pos) === 1].join('|');
+  const sig = [id, boxPick(c), !!c.assist, c.pace, c.ersMode, c.battle, c.pitReq, c.pitBy, c.auto, !!c.pit, R.onRoad(c), c.finished, c.dnf, c.tyre.c, R.byId.get('you-0').pos, R.byId.get('you-1').pos, c.order, !!(c.letBy || R.mate(c).letBy), Math.abs(R.byId.get('you-0').pos - R.byId.get('you-1').pos) === 1].join('|');
   if (sig === ctlSig && !force) return; ctlSig = sig;
   const a = R.byId.get('you-0'), b = R.byId.get('you-1');
   const opt = (key, val, label) => `<button type="button" data-set="${key}" data-val="${val}" class="${c[key] === val ? 'on' : ''}">${label}</button>`;
@@ -1570,6 +1572,7 @@ function renderControls(force) {
   else if (c.dnf) box = '<p class="ro">Out of the race.</p>';
   else if (c.pit) box = `<div class="boxing">In the pit lane…</div>`;
   else if (c.pitReq) box = `<div class="boxing"><span>Boxing this lap: ${COMPOUNDS[c.pitReq].name}s${c.pitBy && c.pitBy !== 'principal' ? ` <small>(${BY[c.pitBy]})</small>` : ''}</span>${c.auto ? '' : '<button type="button" data-act="cancel">Cancel</button>'}</div>`;
+  else if (!R.onRoad(c)) box = `<p class="ro">${R.roadLaps ? 'Pit stops start when your driver is in the car.' : 'No pit stops in this race.'}</p>`;
   else {
     const pk = boxPick(c);
     box = `<div class="box-row">${Object.keys(COMPOUNDS).map((k) => `<button type="button" data-pick="${k}" class="${pk === k ? 'on' : ''}" ${dis ? 'disabled' : ''}>${tyreHTML(k)}${COMPOUNDS[k].name}</button>`).join('')}</div>
@@ -1585,7 +1588,7 @@ function renderControls(force) {
       ${c.dnf || c.finished ? '' : `<div class="talkto"><p>🎙️ Talk to ${esc(c.name.split(' ')[0])}</p><div class="chips">${TALK.map(([k, l]) => `<button type="button" data-talk="${k}">${l}</button>`).join('')}</div></div>`}
       ${c.auto ? '' : `<label class="assist"><input type="checkbox" data-act="assist" ${c.assist ? 'checked' : ''}><span><b>Engineer calls the stops</b> Beginner assist: your engineer boxes both cars at the right time. You keep pace, battery and battles.</span></label>`}
     </div>
-    <div class="ctl"><label>Box this lap</label>${box}${c.pit || c.finished || c.dnf ? '' : why(c.pitReq ? 'Your driver pits the next time past the pit entry. A stop costs about 8 seconds (a quarter of a lap).' : 'Pick the tyres, then BOX: your driver pits next time round, about 8 seconds. Soft: fastest, wears quickest. Medium: all-rounder. Hard: slowest, lasts longest. Inter: damp. Wet: heavy rain.')}</div>
+    <div class="ctl"><label>Box this lap</label>${box}${c.pit || c.finished || c.dnf || !R.onRoad(c) ? '' : why(c.pitReq ? 'Your driver pits the next time past the pit entry. A stop costs about 8 seconds (a quarter of a lap).' : 'Pick the tyres, then BOX: your driver pits next time round, about 8 seconds. Soft: fastest, wears quickest. Medium: all-rounder. Hard: slowest, lasts longest. Inter: damp. Wet: heavy rain.')}</div>
     <div class="ctl"><label>Pace</label><div class="opts">${opt('pace', 'save', 'Save tyres')}${opt('pace', 'normal', 'Normal')}${opt('pace', 'push', 'Push')}</div>${why(PACE_WHY[c.pace])}</div>
     <div class="ctl"><label>ERS (battery)</label><div class="opts">${opt('ersMode', 'harvest', 'Harvest')}${opt('ersMode', 'balanced', 'Balanced')}${opt('ersMode', 'deploy', 'Deploy')}</div>${why(ERS_WHY[c.ersMode])}</div>
     <div class="ctl"><label>Battle</label><div class="opts">${opt('battle', 'defend', 'Defend')}${opt('battle', 'neutral', 'Neutral')}${opt('battle', 'attack', 'Attack')}</div>${why(BATTLE_WHY[c.battle])}</div>
@@ -1618,8 +1621,10 @@ $('#controls').addEventListener('click', (e) => {
   if (t.dataset.order) teamOrder(t.dataset.order);
   renderControls(true);
 });
+const noPits = (R) => (R.roadLaps ? 'No pit stop until I\'m in the car.' : 'There are no pit stops in this race.');
 function cmd(c, id = G.mineSel || 'you-0', o = {}) {
   const car = G.race.byId.get(id);
+  if (c.box && !G.race.onRoad(car)) { ack(`${car.code}: ${noPits(G.race)}`); if (o.spoken) addRadio({ from: 'driver', code: car.code, text: noPits(G.race) }); return; }
   if (car.auto && !('auto' in c)) { G.race.command(id, { auto: false }); handover(car, true); }
   if (G.race.command(id, c)) heardBy(car, c);
   lessonEvent({ type: 'cmd', id, c });
@@ -1835,7 +1840,7 @@ const icon = (k) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">${IC
 // and every way to race; the Anti-Bot Pass sits on the right, Get the app and Join us in the middle. On a phone
 // the panel shows Continue and the main modes (the rest behind "All modes"), and can be tucked away to watch.
 function home() {
-  if (PRACTICE) return sky.home({ show, hide, team: team(), venue: SKY, start: freePractice, watch: watchSky });
+  if (PRACTICE) return sky.home({ show, hide, team: team(), venue: SKY, start: freePractice, watch: watchSky, city: (v) => { SKY = v; attract(); } });
   if (appOn()) return appTab(G.tab);
   const n = dayNumber(), dv = dailyVenue(n), done = S.daily.days[n], first = firstVisit();
   const sv = CALENDAR[(S.season.round - 1) % CALENDAR.length], seasonOver = S.season.round > CALENDAR.length;
@@ -3493,7 +3498,7 @@ function winSheet(back) {
 
 
 const FEATURED = ['monaco', 'singapore'];
-const venueById = (id) => (PRACTICE && id === SKY.id ? SKY : VENUES.find((v) => v.id === id));
+const venueById = (id) => (PRACTICE && sky.CITIES.find((v) => v.id === id)) || VENUES.find((v) => v.id === id);
 const quickO = (v) => ({ kind: 'quick', venue: v, seed: hashString('quick-' + v.id + '-' + Date.now()) });
 function quickPick() { pre({ kind: 'quick' }, 'circuit'); }
 // Race again: last quick race's circuit, tyres and calls, straight to the grid
@@ -3522,10 +3527,11 @@ function justRace() {
 
 // Free practice: your two cars in a medium-length race at Sakhir with the coach on, every speed
 // allowed and nothing at stake (no points, starts or trophies)
-function freePractice(laps) {
+function freePractice(laps, part = G.part) {
   const v = PRACTICE ? SKY : venueById('sakhir');
   live.clear();
   Object.assign(G, { kind: 'practice', venue: v, seed: hashString('practice-' + Date.now()), round: null, day: null });
+  G.part = PRACTICE ? part ?? undefined : undefined;        // (null is the whole race; left out, the same as last time)
   G.laps = PRACTICE ? laps || 7 : raceLaps(trackFor(v), 'medium');
   G.coach = true;
   startRace({}, false);
@@ -3895,7 +3901,7 @@ function startRace(picks, auto, saved = null) {
   app.classList.remove('attract');
   loadVenue(G.venue);
   // everything the race is built from is kept, so a refresh can build the same race again
-  const args = saved ? saved.args : { team: team(), startCompounds: picks, auto, dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps || undefined, ...setupArg(), ...(G.quali && !G.lesson ? { quali: G.quali } : {}), ...(G.stops && !G.lesson ? { stops: G.stops } : {}), ...(G.stage ? { stage: G.stage } : {}), ...(G.lesson && G.lesson.def.race.dna ? { dna: { car1: fromPreset('car1', G.lesson.def.race.dna.car1), car2: fromPreset('car2', G.lesson.def.race.dna.car2) } } : {}) };
+  const args = saved ? saved.args : { team: team(), startCompounds: picks, auto, dna: raceDNA(S, dnaOn), car: CAR, laps: G.laps || undefined, ...(G.kind === 'practice' && G.part !== undefined ? { part: G.part } : {}), ...setupArg(), ...(G.quali && !G.lesson ? { quali: G.quali } : {}), ...(G.stops && !G.lesson ? { stops: G.stops } : {}), ...(G.stage ? { stage: G.stage } : {}), ...(G.lesson && G.lesson.def.race.dna ? { dna: { car1: fromPreset('car1', G.lesson.def.race.dna.car1), car2: fromPreset('car2', G.lesson.def.race.dna.car2) } } : {}) };
   // a briefing plan belongs to the race it was made for: used once, then gone
   G.stops = null; G.quali = null; try { briefWorker?.terminate(); } catch { /* gone */ } briefWorker = null;
   const setup = setupRace({ venue: G.venue, seed: G.seed, ...args });
@@ -3917,7 +3923,7 @@ function startRace(picks, auto, saved = null) {
   voice.use(voiceId(), sound.ctx);
   // your drivers' own lines (js/brain.js), fetched now so the first answer isn't waiting on a download
   if (S.settings.replies !== false && voiceId()) mine().forEach((id) => voice.pack(driverVoice(id) + '-brain'));
-  addRadio({ from: 'engineer', chat: true, text: auto ? 'Autonomous mode. I\'ll make the calls; take over whenever you like.' : `Radio check. You have the calls. ${G.setup.weather.showers.length || G.setup.weather.wet0 ? 'Keep an eye on the sky today.' : 'It looks dry: we need one stop for a second compound.'}` });
+  addRadio({ from: 'engineer', chat: true, text: auto ? 'Autonomous mode. I\'ll make the calls; take over whenever you like.' : G.race.route && !G.race.roadLaps ? 'Radio check. You have the calls. No pit stops in this one: it comes down to the battery.' : `Radio check. You have the calls. ${G.setup.weather.showers.length || G.setup.weather.wet0 ? 'Keep an eye on the sky today.' : 'It looks dry: we need one stop for a second compound.'}` });
   if (!auto) for (const id of ['you-0', 'you-1']) {
     const c = G.race.byId.get(id);
     if (!c.plan.lap) continue;
@@ -4143,6 +4149,7 @@ const TYRE_EMOJI = { S: '🔴', M: '🟡', H: '⚪', I: '🟢', W: '🔵' };
 // cars and onto their crews, then the podium with trophies and champagne. Skip goes straight to the results.
 function startCere(R) {
   if (reduce || !world || !R.result || G.kind === 'academy' || R.result.filter((x) => !x.dnf).length < 3) return false;
+  if (R.route && !R.roadLaps) return false;                // the podium is by the road, and nobody drove here
   $('#suggest').hidden = true; G.suggest = null;
   app.classList.add('cere-on'); music.play(3);
   G.cere = new Ceremony({ race: R, world, camera, cams, ui: $('#stage'), sound, lite, venue: G.venue,
