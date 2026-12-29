@@ -41,7 +41,16 @@ function roomFor(now = Date.now()) {
   }
   return rooms.get(id);
 }
-const tidy = (now = Date.now()) => { for (const [id, r] of rooms) if (now - r.startAt > KEEP) { for (const s of r.subs) { try { s.end(); } catch { /* gone */ } } rooms.delete(id); } };
+// rooms that had anyone in them, kept (in memory, since this service started) for the Command Center
+const past = [], since = Date.now();
+const tidy = (now = Date.now()) => { for (const [id, r] of rooms) if (now - r.startAt > KEEP) {
+  for (const s of r.subs) { try { s.end(); } catch { /* gone */ } }
+  const taken = r.seats.filter(Boolean);
+  if (taken.length) { past.push({ id, startAt: r.startAt, venue: r.venue, teams: taken.length, auto: taken.filter((x) => x.auto).length, calls: r.cmds.length }); if (past.length > 500) past.shift(); }
+  rooms.delete(id); } };
+export const localRooms = () => ({ since, every: EVERY, seats: SEATS, next: slotOf(),
+  now: [...rooms.values()].map((r) => ({ id: r.id, startAt: r.startAt, venue: r.venue, teams: r.seats.filter(Boolean).length, watching: r.subs.size, calls: r.cmds.length })),
+  past: past.slice(-200) });
 // what a browser is told about a room: the seats, the clock, and nothing about anyone's account
 export const view = (r, me) => ({ id: r.id, startAt: r.startAt, venue: r.venue, seed: r.seed, laps: r.laps,
   seats: r.seats.map((s) => (s ? { team: s.team, dna: s.dna, car: s.car, auto: !!s.auto } : null)),
@@ -62,6 +71,7 @@ export function serve(port = PORT) {
   return http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/api/live/health') return send(res, 200, { live: true, every: EVERY, seats: SEATS, next: slotOf() });
+    if (u.pathname === '/local/rooms' && !req.headers['x-forwarded-for']) { tidy(); return send(res, 200, localRooms()); }
     const me = who(req);
     tidy();
     try {

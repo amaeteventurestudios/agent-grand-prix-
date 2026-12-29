@@ -180,10 +180,32 @@ export async function payFinishedWeeks(today = dayNumber()) {
   return out;
 }
 
+// every Daily on file, newest last: the venue, people and agents on each board, and who raced (account ids, for actives)
+export function localDays(n = 90) {
+  let names = []; try { names = fs.readdirSync(DIR); } catch {}
+  const nums = [...new Set(names.map((f) => (/^(?:day|full)-(\d+)\.json$/.exec(f) || [])[1]).filter(Boolean).map(Number))].sort((a, b) => a - b).slice(-Math.max(1, Math.min(400, n)));
+  let paid = {}; try { paid = JSON.parse(fs.readFileSync(paidFile(), 'utf8')); } catch {}
+  const days = nums.map((day) => {
+    const b = read(day), f = read(day, 'full'), v = dailyVenue(day), all = Object.entries(b.entries), full = Object.entries(f.entries);
+    const top = rank(b, false).slice(0, 3).map((e, i) => ({ place: i + 1, team: e.team, codes: e.codes, best: e.best, pts: e.pts }));
+    return { day, venue: v.city, flag: v.flag, humans: all.filter(([, e]) => !e.agent).length, agents: all.filter(([, e]) => e.agent).length,
+      full: full.length, wins: all.filter(([, e]) => e.best === 1).length, top,
+      racers: [...new Set([...all, ...full].map(([id, e]) => id + (e.agent ? ':a' : '')))] };
+  });
+  const lastWeek = nums.length ? weekOf(nums[nums.length - 1]) : 0;
+  const weeks = Array.from({ length: Math.min(8, lastWeek) }, (_, i) => lastWeek - i).filter((w) => w > 0).map((w) => {
+    const l = league(w, null, nums[nums.length - 1]);
+    return { week: w, from: l.from, to: l.to, done: l.done, humans: l.humans, agents: l.agents, top: l.human.slice(0, 5), paid: paid[w] || null };
+  });
+  return { today: dayNumber(), pot: POT, shares: SHARES, days, weeks };
+}
+
 export function serve(port = PORT, today = () => Math.floor(Date.now() / 864e5)) {
   return http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/api/board/health') return send(res, 200, { board: true });
+    // the Command Center (server/command.mjs): every Daily so far, counted. Local only: Caddy never passes /local/*
+    if (u.pathname === '/local/days' && !req.headers['x-forwarded-for']) return send(res, 200, localDays(+u.searchParams.get('n') || 90));
     const me = who(req);
     try {
       if (u.pathname === '/api/board/week' && req.method === 'GET') {

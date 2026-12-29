@@ -1,0 +1,228 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* The Command Center's styles: Palasora's Command Center kit (tokens, shadcn/ui, kpi-grid, cards), in Periodic Empire's
+   dark ground with amber and molten orange. Loaded only by the (command) layout. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root, [data-theme="dark"] {
+  /* Agent Grand Prix's race-control look (css/desk.css): night navy, lime for go, F1 red, cyan and amber */
+  --background: #050A17;
+  --card: #0C1830;
+  --card-muted: #112142;
+  --foreground: #EEF3FF;
+  --muted-foreground: #93A5C9;
+  --primary: #C6FF3D;
+  --primary-foreground: #07101F;
+  --brand-tangerine: #E10600;
+  --brand-midnight: #050A17;
+  --brand-gold: #FFC53D;
+  --border: #1C2C4C;
+  --focus-ring: #C6FF3D;
+  --danger: #FF6B66;
+  --success: #5BE3A0;
+  --link: #56D6FF;
+  --masthead: #050A17;
+  --masthead-foreground: #FFFFFF;
+  --brand-accent: var(--brand-tangerine);
+  --gold-surface: #2A2410;
+  --gold-ink: #FFD56B;
+  --ai-surface: #12224A;
+  --sponsor-surface: #161E30;
+  --surface: var(--background);
+  --surface-card: var(--card);
+  --ink: var(--foreground);
+  --card-foreground: var(--foreground);
+  --popover: #112142;
+  --popover-foreground: var(--foreground);
+  --secondary: #112142;
+  --secondary-foreground: #EEF3FF;
+  --muted: #0F1D39;
+  --accent: #16284F;
+  --accent-foreground: #EEF3FF;
+  --destructive: #E5484D;
+  --input: #22345A;
+  --ring: var(--focus-ring);
+  --radius: 0.75rem;
+  --sidebar: #07101F;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: #C6FF3D;
+  --sidebar-primary-foreground: #07101F;
+  --sidebar-accent: #112142;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--focus-ring);
+  /* charts: people lime, agents cyan, then red, violet, amber, pink (two series never share a hue) */
+  --chart-1: #C6FF3D; --chart-2: #56D6FF; --chart-3: #FF4D45; --chart-4: #9D8CFF; --chart-5: #FFC53D; --chart-6: #FF7AB6;
+  --seq-100: #1a2a10; --seq-250: #34521a; --seq-400: #5f8f22; --seq-550: #93cc2e; --seq-700: #c6ff3d;
+  --status-good: #2fbf71; --status-warning: #fab219; --status-serious: #ec835a; --status-critical: #e5484d;
+  --chart-grid: #17264a; --chart-axis: #8697bd;
+  --font-inter: "Barlow Semi Condensed";
+  --font-display: "Barlow Condensed";
+  color-scheme: dark;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-card-muted: var(--card-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-tangerine: var(--brand-tangerine);
+  --color-midnight: var(--brand-midnight);
+  --color-gold: var(--brand-gold);
+  --color-border: var(--border);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-link: var(--link);
+  --color-masthead: var(--masthead);
+  --color-accent: var(--accent);
+  --color-brand-accent: var(--brand-accent);
+  --color-gold-surface: var(--gold-surface);
+  --color-gold-ink: var(--gold-ink);
+  --color-ai-surface: var(--ai-surface);
+  --color-sponsor-surface: var(--sponsor-surface);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-serif4), Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+* { border-color: var(--border); } /* shadcn/ui components draw borders with the semantic border token */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+[dir="rtl"] body { font-family: var(--font-arabic), var(--font-sans); }
+
+a { color: inherit; }
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+}
+
+@layer components {
+  .container-pv { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: 16px; }
+  @media (min-width: 768px) { .container-pv { padding-inline: 24px; } }
+  @media (min-width: 1200px) { .container-pv { padding-inline: 32px; } }
+
+  .link { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    min-height: 36px; padding: 6px 14px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card); color: var(--foreground);
+    font-size: 14px; font-weight: 500; line-height: 1.2; text-decoration: none;
+    transition: background-color 150ms, border-color 150ms;
+  }
+  .chip:hover { background: var(--card-muted); }
+  .chip[aria-current="true"], .chip[aria-pressed="true"] {
+    background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 600;
+  }
+
+  .scroll-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+
+  .tab {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; margin-right: 18px;
+    font-size: 15px; font-weight: 600; color: var(--muted-foreground); text-decoration: none; white-space: nowrap;
+    border-bottom: 3px solid transparent;
+  }
+  .tab:hover { color: var(--foreground); }
+  .tab[aria-current="page"] { color: var(--foreground); border-bottom-color: var(--brand-tangerine); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 18px; border-radius: 8px; font-weight: 600; font-size: 15px;
+    text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: background-color 150ms;
+  }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn-primary:hover { filter: brightness(0.95); }
+  .btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--card-muted); }
+  .btn-ghost { background: transparent; color: var(--foreground); }
+  .btn-ghost:hover { background: var(--card-muted); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  /* ISSUE-04: adaptive metric-card rows for every Command Center page. Cards wrap onto more rows as the window narrows
+     instead of squeezing 6-9 tiny cards into one row; two per row on phones; values never clip (6-9+ digit numbers). */
+  .kpi-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+  @media (min-width: 1024px) { .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); } }
+  .kpi-grid > * { min-width: 0; }
+  /* Grid/flex items default to min-width:auto, which lets one wide table or chart stretch its card and make the whole
+     admin page scroll sideways on phones. Dense content keeps its own horizontal scroll container instead. */
+  [data-testid="admin-content"] .grid > *, [data-testid="admin-content"] [data-slot="card"] > * { min-width: 0; }
+  /* Absolutely positioned helpers (e.g. sr-only labels) inside a table escape an unpositioned scroll box. */
+  [data-testid="admin-content"] .overflow-x-auto, [data-testid="admin-content"] .overflow-auto { position: relative; }
+  /* Recharts renders once at an estimated width before measuring its box; clip that first frame instead of letting it
+     push the page sideways. Tooltips stay inside the chart's box by default. */
+  [data-slot="chart"] { min-width: 0; overflow: hidden; }
+
+  .label-pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.5; border: 1px solid var(--border);
+  }
+  .label-ai { background: var(--ai-surface); color: var(--foreground); }
+  .label-demo { background: var(--gold-surface); color: var(--gold-ink); border-color: var(--brand-gold); }
+  .label-sponsored { background: var(--sponsor-surface); color: var(--foreground); border-style: dashed; }
+  .label-human { background: var(--card); color: var(--foreground); }
+  .label-story { background: var(--brand-midnight); color: #FFFFFF; border-color: var(--brand-midnight); }
+
+  .meta { font-size: 13px; color: var(--muted-foreground); }
+
+  .input {
+    width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--card); color: var(--foreground); font: inherit; font-size: 15px;
+  }
+  .input::placeholder { color: var(--muted-foreground); }
+  .field-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+
+  .prose-pv p { margin: 0 0 1em; }
+  .prose-pv ul { list-style: disc; padding-left: 1.25em; margin: 0 0 1em; }
+  .prose-pv li { margin: 0 0 0.4em; }
+  .prose-pv h2 { font-size: 22px; line-height: 1.3; font-weight: 700; margin: 1.6em 0 0.5em; }
+}
+
+
+h1 { font-family: var(--font-display), var(--font-sans); letter-spacing: 0.01em; text-transform: none; }

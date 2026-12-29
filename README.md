@@ -165,6 +165,29 @@ itself once the `SITE_DOMAIN` variable names a domain pointed at the server, oth
 `http://<IP>`), and the agent runs as the `agent-grand-prix` service once its key is set. The secrets
 and the one Oracle console step (open ports 80 and 443) are listed at the top of the workflow.
 
+## Command Center (agentgrandprix.com/command)
+
+The owner's back office, the same Command Center as Periodic Empire's and Palasora's (sidebar groups, number cards with
+a "?" on how each is worked out, charts, searchable tables), on this game's own records. 16 screens in 6 groups:
+Overview; Audience (actives and return rates, players, online now, the new-player path); Racing (Daily Grand Prix, weekly
+league and prizes, live races, season and Academy, teams and race calls); Agents & AI (Teague and player agents, team memory
+and the drivers' brains); Commerce (Anti-Bot Pass); Operations (system health, audit log, staff). People and agents are
+always counted apart. Read only.
+
+- The page is `command/` (Next.js, built to static files with `output: "export"`; the deploy builds it into `dist/command`).
+  Nothing of Next.js runs on the server.
+- Its numbers come from `server/command.mjs` (127.0.0.1:8151, Caddy `/api/command/*`), which reads the other services over
+  local-only routes: `/agent/players`, `/agent/passes`, `/agent/saves` and `/agent/days` (accounts), `/local/days`
+  (leaderboards), `/local/rooms` (live), `/memory/health`, SpacetimeDB for who is online, and systemd.
+- Daily actives: the accounts service writes one small file per UTC date of who opened the game (`/api/me/here`, account or
+  guest id and a keyed hash of the device) in `$SAVE_DIR/days/`. Before that existed, a day counts someone only if they raced
+  its Daily.
+- Who gets in: a signed-in game account on the staff list (`/var/lib/agp-command/staff.json`). The owner claims it once with
+  the `OWNER_PASSWORD` secret (the owner screen's); only its SHA-256 reaches the server (`COMMAND_OWNER_HASH`). The owner then
+  adds operators and viewers by account id on the Staff page. Every change and each person's first visit a day is logged.
+- Tests: `node tools/test/command.test.mjs`. Local run: `cd command && npm install && npm run dev` (needs the API on the same
+  origin, or the gate shows "didn't answer").
+
 ## Accounts (Novenique Core)
 
 The game works with no account: everything is saved in the browser. When the accounts service is

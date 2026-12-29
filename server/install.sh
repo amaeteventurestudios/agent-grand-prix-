@@ -48,6 +48,8 @@ GAME='root * '"$WEB"'
 	reverse_proxy /api/stripe/* 127.0.0.1:8141
 	reverse_proxy /api/board/* 127.0.0.1:8142
 	reverse_proxy /api/live/* 127.0.0.1:8143
+	reverse_proxy /api/command/* 127.0.0.1:8151
+	header /command/* X-Robots-Tag "noindex, nofollow"
 	try_files {path} {path}.html
 	file_server
 	header /assets/* Cache-Control "public, max-age=604800"
@@ -293,6 +295,32 @@ DynamicUser=yes
 WantedBy=multi-user.target
 UNIT
 
+# ---- the Command Center's data (agentgrandprix.com/command; the page itself is static files in the site) ----
+# reads the other services over their local-only routes, SpacetimeDB for who is online and systemd for what runs.
+# Staff sign in with their game account; the owner unlocks it once with the owner password (COMMAND_OWNER_HASH).
+sudo tee /etc/systemd/system/agp-command.service >/dev/null <<UNIT
+[Unit]
+Description=Agent Grand Prix Command Center data
+After=network-online.target agp-accounts.service
+Wants=network-online.target
+[Service]
+EnvironmentFile=/etc/agent-grand-prix.env
+EnvironmentFile=-/etc/novenique/clients/agp.env
+EnvironmentFile=-/etc/agp-session.env
+EnvironmentFile=-/etc/agp-spacetime.env
+EnvironmentFile=-/etc/agp-economy.env
+ExecStart=$NODE_DIR/bin/node $APP/server/command.mjs
+WorkingDirectory=$APP
+Environment=COMMAND_DIR=/var/lib/agp-command
+Restart=always
+RestartSec=5
+DynamicUser=yes
+StateDirectory=agp-command
+MemoryMax=200M
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 if sudo grep -q '^WHATSAPP_AGENT_TOKEN=.\+' /etc/agent-grand-prix.env; then
   sudo tee /etc/systemd/system/agent-grand-prix.service >/dev/null <<UNIT
 [Unit]
@@ -336,6 +364,8 @@ sudo systemctl enable agp-board >/dev/null && sudo systemctl restart agp-board
 sleep 1; curl -fsS http://127.0.0.1:8142/api/board/health && echo ' <- leaderboards' || echo 'Leaderboard service not answering yet'
 sudo systemctl enable agp-live >/dev/null && sudo systemctl restart agp-live
 sleep 1; curl -fsS http://127.0.0.1:8143/api/live/health && echo ' <- live races' || echo 'Live race service not answering yet'
+sudo systemctl enable agp-command >/dev/null && sudo systemctl restart agp-command
+sleep 1; curl -fsS http://127.0.0.1:8151/api/command/up && echo ' <- Command Center (owner: the owner password is set)' || echo 'Command Center data not answering yet'
 [ -f /etc/systemd/system/agent-grand-prix.service ] && sudo systemctl is-active agent-grand-prix || echo 'WhatsApp agent: waiting for its key'
 LLM_UP=0; for i in $(seq 1 20); do curl -fsS -m 3 http://127.0.0.1:8160/health 2>/dev/null | grep -q '"ok"' && { LLM_UP=1; break; }; sleep 3; done
 if [ "$LLM_UP" = 1 ]; then
