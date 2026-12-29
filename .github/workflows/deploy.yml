@@ -17,7 +17,7 @@ name: Deploy to server
 on:
   push:
     branches: [main]
-    paths: ['agent/**', 'tools/build-site.sh', 'js/**', 'css/**', 'assets/**', 'vendor/**', 'index.html', 'play.html', 'second-shift.html', 'home/**', 'credits.html', 'privacy.html', 'terms.html', 'favicon.ico', 'robots.txt', 'sitemap.xml', 'llms.txt', 'site.webmanifest', 'sw.js', 'server/**', '.github/workflows/deploy.yml']
+    paths: ['agent/**', 'tools/build-site.sh', 'js/**', 'css/**', 'assets/**', 'vendor/**', 'index.html', 'play.html', 'second-shift.html', 'home/**', 'credits.html', 'privacy.html', 'terms.html', 'favicon.ico', 'robots.txt', 'sitemap.xml', 'llms.txt', 'site.webmanifest', 'sw.js', 'server/**', 'command/**', '.github/workflows/deploy.yml']
   workflow_dispatch:
 concurrency: deploy
 jobs:
@@ -30,6 +30,10 @@ jobs:
         run: node agent/selftest.mjs
       - name: Build the site (minify the game's code)
         run: bash tools/build-site.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: command/package-lock.json }
+      - name: Build the Command Center (agentgrandprix.com/command, static files)
+        run: cd command && npm ci --no-audit --no-fund && npm run build && mkdir -p ../dist/command && cp -r out/. ../dist/command/
       - name: Copy to the server and (re)start the services
         env:
           HOST: ${{ secrets.SERVER_HOST }}
@@ -46,7 +50,8 @@ jobs:
           STRIPE_PRICE_YEAR: ${{ vars.AGP_STRIPE_PRICE_YEAR || 'price_1UVZYwK7r3L8izVdOGIk57Jl' }}   # price_... of the yearly pass in Stripe's product catalog (not a secret)
           PASS_VIA_CORE: ${{ vars.AGP_PASS_VIA_CORE || '1' }}   # the pass is sold and checked by Novenique Core (one pass system for every game); "0" keeps it in this game
           NOVO: ${{ vars.NOVO_URL }}   # Jisste, the one social network for every game's agents; the spare address on this server by default
-          WA_NUMBER: ${{ vars.AGENT_WA_NUMBER || '18409992755' }}   # Teague's WhatsApp number (not a secret; a repo variable overrides it), for the game's "Open WhatsApp" button
+          WA_NUMBER: ${{ vars.AGENT_WA_NUMBER || '18409992755' }}
+          OWNER_PASSWORD: ${{ secrets.OWNER_PASSWORD }}   # the owner screen's password also unlocks the Command Center once (only its SHA-256 goes to the server)   # Teague's WhatsApp number (not a secret; a repo variable overrides it), for the game's "Open WhatsApp" button
         run: |
           set -euo pipefail
           if [ -z "$HOST" ] || [ -z "$KEY" ]; then echo '::error::Add the SERVER_HOST, SERVER_USER and SERVER_SSH_KEY secrets first.'; exit 1; fi
@@ -65,7 +70,8 @@ jobs:
           WAN=$(printf '%s' "$WA_NUMBER" | tr -cd '0-9')
           NOVO=$(printf '%s' "$NOVO" | tr -d ' \r\n'); NOVO="${NOVO:-https://social.$(printf '%s' "$HOST" | tr . -).sslip.io}"
           SK=$(printf '%s' "$STRIPE_KEY" | tr -d ' \r\n'); WH=$(printf '%s' "$STRIPE_HOOK" | tr -d ' \r\n'); PY=$(printf '%s' "$STRIPE_PRICE_YEAR" | tr -cd 'A-Za-z0-9_')
-          printf 'WHATSAPP_AGENT_TOKEN=%s\nSTATE_FILE=%s\nSITE_URL=%s\nTYPESAFE_API_KEY=%s\nANTHROPIC_API_KEY=%s\nNOVENIQUE_URL=%s\nAGENT_WA_NUMBER=%s\nSIGNIN_REQUIRED=%s\nSTRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\nSTRIPE_PRICE_YEAR=%s\nPASS_VIA_CORE=%s\nNOVO_URL=%s\n' "$TOKEN" '/var/lib/agp/state.json' "$SITE_URL" "$JEV" "$BRAIN" "$NOVQ" "$WAN" "$(printf '%s' "$SIGNIN_REQUIRED" | tr -cd '01')" "$SK" "$WH" "$PY" "$(printf '%s' "$PASS_VIA_CORE" | tr -cd '01')" "$NOVO" | ssh $OPTS "$USER@$HOST" 'umask 077; cat > /tmp/agp.env'
+          OWH=$([ -n "$OWNER_PASSWORD" ] && printf '%s' "$OWNER_PASSWORD" | sha256sum | cut -d' ' -f1 || true)
+          printf 'WHATSAPP_AGENT_TOKEN=%s\nSTATE_FILE=%s\nSITE_URL=%s\nTYPESAFE_API_KEY=%s\nANTHROPIC_API_KEY=%s\nNOVENIQUE_URL=%s\nAGENT_WA_NUMBER=%s\nSIGNIN_REQUIRED=%s\nSTRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\nSTRIPE_PRICE_YEAR=%s\nPASS_VIA_CORE=%s\nNOVO_URL=%s\nCOMMAND_OWNER_HASH=%s\n' "$TOKEN" '/var/lib/agp/state.json' "$SITE_URL" "$JEV" "$BRAIN" "$NOVQ" "$WAN" "$(printf '%s' "$SIGNIN_REQUIRED" | tr -cd '01')" "$SK" "$WH" "$PY" "$(printf '%s' "$PASS_VIA_CORE" | tr -cd '01')" "$NOVO" "$OWH" | ssh $OPTS "$USER@$HOST" 'umask 077; cat > /tmp/agp.env'
           ssh $OPTS "$USER@$HOST" "SITE_DOMAIN='$DOMAIN' NOVO_URL='$NOVO' bash -s" < server/install.sh
           rm -f key
           echo "::notice::Live at $SITE_URL"

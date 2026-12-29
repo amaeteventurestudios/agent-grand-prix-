@@ -226,7 +226,11 @@ export function serve(memP, port = PORT) {
   return http.createServer(async (req, res) => {
     if (req.headers['x-forwarded-for'] || req.headers['x-forwarded-host']) return send(res, 404, {});
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/memory/health') return send(res, 200, { on: !!M, learns: !!M && !!AKEY, why });
+    if (u.pathname === '/memory/health') {
+      // how many players it remembers (one file each), for the Command Center; never what it remembers
+      let players = null; try { players = fs.readdirSync(path.join(DIR, 'players')).filter((f) => !f.startsWith('.')).length; } catch {}
+      return send(res, 200, { on: !!M, learns: !!M && !!AKEY, why, players, limits: LIMITS });
+    }
     if (!M) return send(res, 503, { error: 'off' });
     try {
       if (u.pathname === '/memory/talk' && req.method === 'POST') { const b = await body(req); return send(res, 200, { ok: M.talk(String(b.uid || ''), b.turns, clean(b.source, 24) || 'chat') }); }

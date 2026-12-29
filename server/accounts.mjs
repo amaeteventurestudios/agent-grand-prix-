@@ -83,6 +83,51 @@ export function writeSave(id, save) {
   fs.writeFileSync(tmp, JSON.stringify(save)); fs.renameSync(tmp, file(id));
   return true;
 }
+// ---------- the Command Center (server/command.mjs) reads these two, local only ----------
+// Days: one small file per UTC date of who opened the game (account or guest id, and a keyed hash of the
+// device), written by /api/me/here. It is what daily, weekly and monthly actives and return rates are counted from.
+const DAYS = path.join(DIR, 'days');
+const today = () => new Date().toISOString().slice(0, 10);
+let dayNow = null, dayDirty = false;
+function dayLoad(d) { try { return { u: {}, d: {}, ...JSON.parse(fs.readFileSync(path.join(DAYS, d + '.json'), 'utf8')) }; } catch { return { u: {}, d: {} }; } }
+function dayFlush() {
+  if (!dayNow || !dayDirty) return; dayDirty = false;
+  try { fs.mkdirSync(DAYS, { recursive: true }); const f = path.join(DAYS, dayNow.date + '.json'), tmp = f + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ u: dayNow.u, d: dayNow.d })); fs.renameSync(tmp, f); } catch { dayDirty = true; }
+}
+export function visit(uid, guest, dev) {
+  const d = today();
+  if (!dayNow || dayNow.date !== d) { dayFlush(); dayNow = { date: d, ...dayLoad(d) }; }
+  if (uid && safe(uid) && dayNow.u[uid] === undefined) { dayNow.u[uid] = guest ? 0 : 1; dayDirty = true; }
+  if (dev && !dayNow.d[dev]) { dayNow.d[dev] = 1; dayDirty = true; }
+}
+setInterval(dayFlush, 60_000).unref();
+export function visitDays(n = 120) {
+  dayFlush();
+  let names = []; try { names = fs.readdirSync(DAYS).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(-Math.max(1, Math.min(400, n))); } catch {}
+  return names.map((f) => { const x = dayLoad(f.slice(0, 10)); return { date: f.slice(0, 10), users: x.u, devices: Object.keys(x.d).length }; });
+}
+// Saves: one line per player save, the numbers the game itself keeps (no emails, no device ids)
+const NOT_SAVES = new Set(['agent-links', 'agent-tokens', 'passes']);
+export function saveSummaries() {
+  let names = []; try { names = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')); } catch {}
+  const l = links(), t = tokens(), out = [];
+  for (const f of names) {
+    const id = f.slice(0, -5); if (NOT_SAVES.has(id) || !safe(id)) continue;
+    let s, st; try { st = fs.statSync(path.join(DIR, f)); s = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')); } catch { continue; }
+    if (!s || typeof s !== 'object') continue;
+    const team = s.team || {}, stats = s.stats || {}, daily = s.daily || {}, season = s.season || {}, ac = (s.academy && s.academy.lessons) || {}, set = s.settings || {};
+    const days = Object.entries(daily.days || {});
+    out.push({ id, team: team.draft ? null : (team.name || null), code: team.short || null, car: (s.car && (s.car.id || s.car.model)) || (typeof s.car === 'string' ? s.car : null) || team.car || null,
+      voice: set.voice === false ? 'off' : (set.voice || 'michael'), mode: set.auto ? 'Autonomous' : 'Team Principal', assist: !!set.assist, starts: stats.starts || 0, wins: stats.wins || 0, podiums: stats.podiums || 0, points: stats.points || 0,
+      streak: daily.streak || 0, dailies: days.length, agentDailies: days.filter(([, d]) => d && d.agent).length, lastDaily: +daily.last || null,
+      season: season.no || 1, round: season.round || 1, seasonRaces: (season.results || []).length,
+      lessons: Object.values(ac).filter((x) => x && x.done).length, lessonIds: Object.keys(ac).filter((k) => ac[k] && ac[k].done),
+      trophies: Object.keys(s.trophies || {}).length, teamBuilt: !!(team.name && !team.draft), whatsapp: !!l.byId[id], ownAgent: !!t.byId[id],
+      saved: st.mtimeMs });
+  }
+  return out;
+}
 // a merged guest's progress moves to the account, and only fills gaps it doesn't already have
 export function mergeSaves(into, from) {
   const a = readSave(into), b = readSave(from);
@@ -472,7 +517,10 @@ export function serve(port = PORT) {
     if (u.pathname === '/api/me/here' && req.method === 'POST') {
       let body = ''; req.on('data', (d) => { body += d; if (body.length > 1024) req.destroy(); });
       return req.on('end', async () => {
-        try { send(res, 200, { ok: await here(JSON.parse(body || '{}')) }); } catch { send(res, 200, { ok: false }); }
+        let b = {}; try { b = JSON.parse(body || '{}'); } catch {}
+        try { const s = open(cookies(req)['agp.sid']), w = s && me(s), dev = /^[A-Za-z0-9_-]{8,64}$/.test(String(b.k || '')) ? crypto.createHmac('sha256', KEY || SECRET || 'agp-presence').update(String(b.k)).digest('base64url').slice(0, 16) : '';
+          visit(w && w.id, w && w.guest, dev); } catch { /* counting never stops presence */ }
+        try { send(res, 200, { ok: await here(b) }); } catch { send(res, 200, { ok: false }); }
       });
     }
     // the agent's own routes: only from this machine (anything through Caddy carries x-forwarded-for)
@@ -497,6 +545,8 @@ export function serve(port = PORT) {
         }
         // the owner's screen: signed-up players with their emails (Core answers only this game's own)
         if (u.pathname === '/agent/players' && req.method === 'GET') return send(res, 200, on() ? await core('/v1/players', null, 'GET') : { players: [] });
+        if (u.pathname === '/agent/saves' && req.method === 'GET') return send(res, 200, { saves: saveSummaries() });
+        if (u.pathname === '/agent/days' && req.method === 'GET') return send(res, 200, { days: visitDays(+u.searchParams.get('n') || 120) });
         if (u.pathname === '/agent/cmd' && req.method === 'POST') { const b = await body(req, 4096); return send(res, raceCmd(String(b.id || ''), String(b.car || ''), b.cmd) ? 200 : 404, {}); }
       } catch { return send(res, 400, { error: 'bad request' }); }
       return send(res, 404, {});
@@ -672,6 +722,7 @@ export function serve(port = PORT) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   serve();
+  process.on('SIGTERM', () => { dayFlush(); process.exit(0); });
   console.log(`accounts on 127.0.0.1:${PORT}, ${on() ? 'live against ' + CORE : 'off (no NOVENIQUE_URL, client secret or SITE_URL)'}${viaCore() ? ', pass in Novenique Core' : ''}`);
   const copy = (n) => importPasses().catch((e) => { console.error('copying passes to Core:', e.message); if (n < 20) setTimeout(() => copy(n + 1), 30000); });
   copy(0);
