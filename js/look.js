@@ -54,6 +54,17 @@ const SURF = {
       diffuseColor.rgb = mix(s, g, green * step(0.03, sat)); }`,
 };
 
+// concrete and painted panels (stands, pit garages): weathering in world space. Water streaks run down from the
+// top edges, the bottom metre takes dirt from the ground, and big panels vary a little in tone
+SURF.concrete = /* glsl */`
+    { vec3 w = vLookW; float hz = w.x * 0.7 + w.z * 0.7;
+      float tone = 0.94 + 0.12 * lkFbm(vec2(hz, w.y) * 0.09);
+      float streak = smoothstep(0.55, 0.85, lkNoise(vec2(hz * 1.7, w.y * 0.05 + 3.0))) * (0.6 + 0.4 * lkNoise(vec2(hz * 6.0, w.y * 0.6)));
+      float dirt = 1.0 - smoothstep(0.0, 1.4, w.y - 0.0);
+      float grit = (lkNoise(vec2(hz, w.y) * 9.0) - 0.5) * lkFade(0.25);
+      diffuseColor.rgb *= tone * (1.0 - streak * 0.13 * lkFade(1.5)) * (1.0 - dirt * 0.22) * (1.0 + grit * 0.08);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.88, 0.8), dirt * 0.5); }`;
+
 function patchSurface(mat, kind, uniforms) {
   if (mat.userData.look) return; mat.userData.look = kind;
   const prev = mat.onBeforeCompile;
@@ -165,7 +176,7 @@ export class Look {
     this.aoHere = !world.venue?.sky;
     world.scene.traverse((o) => {
       const kind = o.userData?.surface; if (!kind || !o.material) return;
-      for (const m of [].concat(o.material)) patchSurface(m, kind === 'asphalt' ? 'asphalt' : 'grass', { t: this.t });
+      for (const m of [].concat(o.material)) patchSurface(m, SURF[kind] ? kind : 'grass', { t: this.t });
     });
     const time = world.venue?.time || 'day', night = time === 'night' ? 1 : 0;
     this.skyU = { uLookT: this.t, uSun: { value: (world.sunDir || new THREE.Vector3(0, 1, 0)).clone() }, uSunCol: { value: new THREE.Color(world.pal?.sun || '#fff6e6') },

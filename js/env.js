@@ -194,6 +194,7 @@ export class Stands {
     const flat = body.map((b) => b.index ? b.toNonIndexed() : b);
     const g = mergeGeometries(flat); body.forEach((b) => b.dispose());
     this.body = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    this.body.userData.surface = 'concrete';
     this.body.castShadow = !lite; this.body.receiveShadow = true;
     world.scene.add(this.body);
     if (glow.length) { const gg = mergeGeometries(glow.map((b) => b.toNonIndexed())); glow.forEach((b) => b.dispose()); world.scene.add(new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))); }
