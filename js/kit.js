@@ -107,7 +107,7 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
                 diffuseColor.rgb = mix(diffuseColor.rgb, ac, awn * near);
                 diffuseColor.rgb *= 1.0 - 0.35 * sx * step(3.2, v) * step(v, 3.6) * near;   // its shadow on the glass
                 fBlind = 0.0;
-              } else {
+              } else if (${kit ? 'false' : 'true'}) {
                 // a frame round each window, a sill with its shadow, and the lintel's shadow inside the top of the pane
                 float fx = step(0.19, f.x) * step(f.x, 0.81), frame = fx * step(0.27, f.y) * step(f.y, 0.89) - glass;
                 float sill = fx * step(0.245, f.y) * step(f.y, 0.3), under = fx * step(0.19, f.y) * step(f.y, 0.245);
@@ -137,7 +137,7 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
             float fres = 0.25 + 0.75 * pow(1.0 - abs(dot(V, N)), 3.0);
             // punched windows in a wall sit back in a recess and show a dim room: much less sky, more depth
             float punched = step(1.5, style) * step(style, 2.5);
-            fres *= 1.0 - 0.55 * punched;
+            fres *= 1.0 - ${kit ? '0.0' : '0.55'} * punched;
             // the kit's panes come in runs of four along a floor, so a tower reads as glass, not a mosaic
             vec2 pane = ${kit ? 'vec2(floor(cell.x / 4.0), cell.y)' : 'cell'};
             float jitter = fHash(pane + face * 7.13);
@@ -151,7 +151,7 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
             }`}
             vec3 g = tint * 0.22;
             // the wall weathers: soft patches in the plaster, rain streaks below the windows, dirt along the foot
-            {
+            if (${kit ? 'false' : 'true'}) {
               float plaster = 0.93 + 0.12 * fNoise(vec2(u, v) * 0.18 + face) + 0.05 * (fNoise(vec2(u, v) * 1.3) - 0.5) * (1.0 - aa);
               float streak = step(0.22, f.x) * step(f.x, 0.78) * smoothstep(0.3, 0.0, f.y) * fNoise(vec2(u * 3.0, face)) * (style > 1.5 && style < 2.5 ? 1.0 : 0.4);
               float foot = 1.0 - smoothstep(0.0, 1.6, v);
@@ -164,7 +164,7 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
             // reflections are a little patchy, as real panes are never quite flat
             float wob = ${kit ? '0.93 + 0.14' : '0.85 + 0.3'} * fHash(pane + vec2(face, 1.0));
             // low floors mirror the streets and trees round them, not the sky: darker toward the ground
-            wob *= 0.6 + 0.4 * smoothstep(2.0, 40.0, v);
+            ${kit ? '' : 'wob *= 0.6 + 0.4 * smoothstep(2.0, 40.0, v);'}
             totalEmissiveRadiance += glass * (sky * fres * wob * (0.95 - 0.55 * uNight) + tint * 0.2) * mix(0.55, 1.0, kAO);
             // the sun caught in the glass: a soft glint, stronger at a low sun
             totalEmissiveRadiance += glass * uSunC * wob * (0.9 * pow(max(dot(R, uSunDir), 0.0), 60.0) + 0.12 * pow(max(dot(R, uSunDir), 0.0), 6.0)) * kAO;
