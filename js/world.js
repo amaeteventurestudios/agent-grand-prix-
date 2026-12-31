@@ -11,7 +11,7 @@ import { Fleet, loadCar, loadGLB } from './cars.js';
 import { Stands, sweep } from './env.js';
 import { Trackside } from './trackside.js';
 import { towerShapes, facadeMaterial, streetLamps, cityKit } from './kit.js';
-import { treeGeo, mountainGeo, Boats, Clouds, rocks } from './nature.js';
+import { treeGeo, mountainGeo, Boats, Clouds, rocks, leafy, leafMaterial, windTick } from './nature.js';
 import { lagos, dakar, nairobi, capeTown, tokyo, iceland, singapore, shanghai, miami, lasVegas } from './landmarks.js';
 
 export const CAR_SCALE = 1.35;
@@ -634,7 +634,12 @@ export class World {
         }
         for (const near of [true, false]) {
           const L = spots.filter(([x, z]) => (this.dist(x, z) < nearD) === near); if (!L.length) continue;
-          const mesh = new THREE.InstancedMesh(treeGeo(ty, near, hashString(V.id + ty)), treeMat, L.length);
+          // the broadleaf trees get leaves (js/nature.js leafy): many small ones near the cameras, fewer and bigger
+          // further out; palms and pines keep their own shapes, and lite devices keep the plain crowns
+          const full = !this.lite && !['palm', 'pine'].includes(ty), seed = hashString(V.id + ty);
+          const geo = full ? leafy(treeGeo(ty, near, seed), seed, near ? {} : { cards: 70, size: [2.6, 3.8] }) : treeGeo(ty, near, seed);
+          const mesh = new THREE.InstancedMesh(geo, full ? (this.leafMat ||= leafMaterial()) : treeMat, L.length);
+          mesh.userData.noAO = full;
           L.forEach(([x, z, s, sy, rot, shade], k) => {
             q.setFromAxisAngle(sv.set(0, 1, 0), rot);
             m4.compose(pv.set(x, this.height(x, z), z), q, sv.set(s, s * sy, s));
@@ -1415,7 +1420,7 @@ export class World {
       this.scLamps[0].color.set(ph ? '#ffb020' : '#4a2a00'); this.scLamps[1].color.set(ph ? '#4a2a00' : '#ffb020');
     }
     if (this.paddock) this.paddock.update(race, dt, speed);
-    this.boats?.update(dt * speed); this.clouds?.update(dt * speed);
+    this.boats?.update(dt * speed); this.clouds?.update(dt * speed); this.windT = (this.windT || 0) + dt; windTick(this.windT);
     if (this.landmarks) for (const l of this.landmarks) l.update(dt * speed);
     this.stands?.update(dt * speed, this.cheer || 0, this.crowdLight);
     this.trackside?.update(dt * speed, this.cheer || 0, this.crowdLight);
