@@ -134,6 +134,7 @@ export class Look {
     this.renderer = renderer; this.lite = lite; this.on = !OFF;
     this.t = { value: 0 }; this.size = new THREE.Vector2(); this.patched = new WeakSet();
     this.fps = []; this.aoOn = !lite; this.bloomOn = true;
+    window.__look = this;   // for checks: __look.aoOn / bloomOn / on
     if (!this.on) return;
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 });
     const C = this.composer = new EffectComposer(renderer, rt);
@@ -156,6 +157,8 @@ export class Look {
   attach(world) {
     if (!this.on || !world || this.world === world) return;
     this.world = world;
+    // the 2091 race (js/sky) flies the camera under decks and bridges, where GTAO turns the underside black: no contact shadows there
+    this.aoHere = !world.venue?.sky;
     world.scene.traverse((o) => {
       const kind = o.userData?.surface; if (!kind || !o.material) return;
       for (const m of [].concat(o.material)) patchSurface(m, kind === 'asphalt' ? 'asphalt' : 'grass', { t: this.t });
@@ -196,7 +199,7 @@ export class Look {
     this.t.value += dt; this.grade.uniforms.uTime.value = this.t.value;
     if (this.skyU && this.world) { const w = this.world.weatherKey || [0, 0]; this.skyU.uRain.value = w[0]; this.skyU.uCloud.value = Math.min(1, 0.35 + w[0] * 1.2); }
     this.pass.scene = scene; this.pass.camera = camera;
-    if (this.ao) { this.ao.enabled = this.aoOn; if (this.ao.scene !== scene || this.ao.camera !== camera) this.aoFor(scene, camera); }
+    if (this.ao) { this.ao.enabled = this.aoOn && this.aoHere !== false; if (this.ao.scene !== scene || this.ao.camera !== camera) this.aoFor(scene, camera); }
     this.bloom.enabled = this.bloomOn;
     const tm = r.toneMapping, te = r.toneMappingExposure;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.exposure ?? 1;
