@@ -133,7 +133,7 @@ export class Look {
   constructor(renderer, { lite = false } = {}) {
     this.renderer = renderer; this.lite = lite; this.on = !OFF;
     this.t = { value: 0 }; this.size = new THREE.Vector2(); this.patched = new WeakSet();
-    this.fps = []; this.aoOn = !lite; this.bloomOn = true;
+    this.fps = []; this.aoOn = !lite; this.bloomOn = true; this.reflOn = true;
     window.__look = this;   // for checks: __look.aoOn / bloomOn / on
     if (!this.on) return;
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 });
@@ -198,6 +198,8 @@ export class Look {
     }
     this.t.value += dt; this.grade.uniforms.uTime.value = this.t.value;
     if (this.skyU && this.world) { const w = this.world.weatherKey || [0, 0]; this.skyU.uRain.value = w[0]; this.skyU.uCloud.value = Math.min(1, 0.35 + w[0] * 1.2); }
+    const W = this.world?.water;   // the 2091 river: the world in the water (desktop; phones keep the sky-only reflection)
+    if (W?.reflect) { if (this.reflOn && !this.lite) W.reflect(r, scene, camera); else W.u.uReflOn.value = 0; }
     this.pass.scene = scene; this.pass.camera = camera;
     if (this.ao) { this.ao.enabled = this.aoOn && this.aoHere !== false; if (this.ao.scene !== scene || this.ao.camera !== camera) this.aoFor(scene, camera); }
     this.bloom.enabled = this.bloomOn;
@@ -219,6 +221,6 @@ export class Look {
     if (this.lite || !(dt > 0)) return;
     this.fps.push(1 / dt); if (this.fps.length < 120) return;
     const avg = this.fps.reduce((a, b) => a + b, 0) / this.fps.length; this.fps.length = 0;
-    if (avg < 40) { if (this.aoOn) this.aoOn = false; else if (this.bloomOn) this.bloomOn = false; }
+    if (avg < 40) { if (this.aoOn && this.aoHere !== false) this.aoOn = false; else if (this.reflOn && this.world?.water?.reflect) this.reflOn = false; else if (this.bloomOn) this.bloomOn = false; }
   }
 }

@@ -41,7 +41,7 @@ export class Water {
   constructor(scene, { y, z0, z1, pier, sun, pal, lite }) {
     this.y = y; this.t = 0; this.pier = pier; this.lite = lite;
     const lin = (c) => new THREE.Color(c), tile = this.tile = rippleTile(lite ? 128 : 256);
-    this.u = { uT: { value: 0 }, uPier: { value: new THREE.Vector4(...pier) }, uEye: { value: new THREE.Vector3() }, uTile: { value: tile }, uSun: { value: sun }, uSunC: { value: lin(pal.sun) }, uTop: { value: lin(pal.top) }, uHor: { value: lin(pal.hor) }, uY: { value: y }, uZ: { value: new THREE.Vector2(z0, z1) }, uGrey: { value: 0 } };
+    this.u = { uRefl: { value: null }, uTexMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 }, uT: { value: 0 }, uPier: { value: new THREE.Vector4(...pier) }, uEye: { value: new THREE.Vector3() }, uTile: { value: tile }, uSun: { value: sun }, uSunC: { value: lin(pal.sun) }, uTop: { value: lin(pal.top) }, uHor: { value: lin(pal.hor) }, uY: { value: y }, uZ: { value: new THREE.Vector2(z0, z1) }, uGrey: { value: 0 } };
     // rings of ever larger pieces round the camera: fine up close, and out to the horizon
     const rings = lite ? 78 : 132, seg = lite ? 112 : 200, pos = [0, 0, 0], ix = [];
     for (let i = 0; i < rings; i++) { const r = 0.8 * Math.pow(6500 / 0.8, i / (rings - 1)); for (let j = 0; j < seg; j++) { const a = (j + (i % 2) * 0.5) / seg * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
@@ -54,7 +54,7 @@ export class Water {
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WAVE_GLSL}\nuniform vec3 uEye; uniform float uY; uniform vec2 uZ; varying vec3 vW;`)
         .replace('#include <begin_vertex>', `vec3 transformed = vec3(position.x + uEye.x, uY, clamp(position.z + uEye.z, uZ.x, uZ.y));
           transformed.y += waves(transformed.xz).x * (1.0 - smoothstep(350.0, 900.0, length(position.xz))); vW = transformed;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${WAVE_GLSL}\nuniform sampler2D uTile; uniform vec3 uSun, uSunC, uTop, uHor; uniform float uGrey; varying vec3 vW; vec3 wN; float wH, wFoam;`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${WAVE_GLSL}\nuniform sampler2D uTile, uRefl; uniform mat4 uTexMat; uniform float uReflOn, uY; uniform vec3 uSun, uSunC, uTop, uHor; uniform float uGrey; varying vec3 vW; vec3 wN; float wH, wFoam;`)
         .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
         .replace('#include <color_fragment>', `#include <color_fragment>
           float far = distance(cameraPosition, vW), near1 = 1.0 - smoothstep(60.0, 260.0, far), near2 = 1.0 - smoothstep(200.0, 1100.0, far); vec2 P = vW.xz;
@@ -75,6 +75,9 @@ export class Water {
           // what the water mirrors: warm only towards the sun, blue everywhere else
           vec2 toSun = normalize(uSun.xz); float warm = pow(clamp(dot(normalize(R.xz + 1e-4), toSun) * 0.5 + 0.5, 0.0, 1.0), 5.0);
           vec3 low = mix(vec3(0.36, 0.55, 0.78), uHor, 0.12 + 0.78 * warm), sky = mix(low, uTop, pow(clamp(R.y * 1.35, 0.0, 1.0), 0.6)); sky = mix(sky, vec3(0.45, 0.5, 0.55), uGrey);
+          // the real world in the water (js/look.js renders it from below the surface): the city, the bridges, the boats, bent by the ripples
+          if (uReflOn > 0.0) { float bend = 0.35 + 1.6 * near2; vec4 rp = uTexMat * vec4(vW.x + wN.x * bend * 4.0, uY, vW.z + wN.z * bend * 4.0, 1.0);
+            vec3 rc = texture2D(uRefl, rp.xy / rp.w).rgb; sky = mix(sky, rc * 0.94, uReflOn); }
           float sd = max(dot(R, uSun), 0.0), sh = getShadowMask() * (1.0 - uGrey);
           vec3 glint = uSunC * (pow(sd, 420.0) * 7.0 + pow(sd, 60.0) * 0.42 + pow(sd, 9.0) * 0.10) * sh;
           outgoingLight = mix(outgoingLight * 0.62, sky * (0.72 + 0.28 * sh), fres) + glint;
@@ -95,8 +98,33 @@ export class Water {
     m.onBeforeCompile = (s) => { s.uniforms.uT = this.u.uT; s.uniforms.uPier = this.u.uPier; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WAVE_GLSL}\nattribute vec2 at;`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 fw = waves(at); transformed.y += fw.x; transformed.xz -= fw.yz * (position.y - uFloat) * 0.8;').replace('attribute vec2 at;', `attribute vec2 at; const float uFloat = ${f(this.y)};`); };
     return m;
   }
+  // a mirror picture of everything above the water, drawn from a camera below the surface (three's Reflector, done by
+  // hand so the shader can bend it with the waves). js/look.js calls it before each frame; phones never do.
+  reflect(renderer, scene, camera, scale = 0.5) {
+    const R = this.refl ||= { rt: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(), v: new THREE.Vector3(), t: new THREE.Vector3(), la: new THREE.Vector3(), rot: new THREE.Matrix4(), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(), size: new THREE.Vector2() };
+    renderer.getDrawingBufferSize(R.size); const w = Math.max(2, Math.round(R.size.x * scale)), h = Math.max(2, Math.round(R.size.y * scale));
+    if (R.rt.width !== w || R.rt.height !== h) R.rt.setSize(w, h);
+    const y = this.y, n = new THREE.Vector3(0, 1, 0), cam = R.cam, cp = camera.position;
+    if (cp.y < y + 0.05) { this.u.uReflOn.value = 0; return; }
+    cam.position.set(cp.x, 2 * y - cp.y, cp.z);
+    R.rot.extractRotation(camera.matrixWorld); R.la.set(0, 0, -1).applyMatrix4(R.rot).add(cp);
+    R.t.set(R.la.x, 2 * y - R.la.y, R.la.z);
+    cam.up.set(0, 1, 0).applyMatrix4(R.rot).reflect(n); cam.lookAt(R.t); cam.far = camera.far; cam.updateMatrixWorld();
+    cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    this.u.uTexMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    // clip everything below the surface (an oblique near plane)
+    R.plane.setFromNormalAndCoplanarPoint(n, R.v.set(0, y, 0)).applyMatrix4(cam.matrixWorldInverse);
+    const P = cam.projectionMatrix.elements, c = R.clip.set(R.plane.normal.x, R.plane.normal.y, R.plane.normal.z, R.plane.constant), q = R.q;
+    q.set((Math.sign(c.x) + P[8]) / P[0], (Math.sign(c.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); c.multiplyScalar(2 / c.dot(q));
+    P[2] = c.x; P[6] = c.y; P[10] = c.z + 1 - 0.003; P[14] = c.w;
+    const was = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate;
+    this.mesh.visible = false; this.wakes.mesh.visible = false; renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(R.rt); renderer.clear(); renderer.render(scene, cam);
+    renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = sh; this.mesh.visible = true; this.wakes.mesh.visible = this.wakes.n > 0;
+    this.u.uRefl.value = R.rt.texture; this.u.uReflOn.value = 1;
+  }
   update(dt, camera) { this.t += Math.min(dt, 0.1); this.u.uT.value = this.t; this.u.uEye.value.copy(camera.position); }
-  dispose() { this.tile.dispose(); this.mesh.geometry.dispose(); this.mat.dispose(); this.wakes.dispose(); }
+  dispose() { this.refl?.rt.dispose(); this.tile.dispose(); this.mesh.geometry.dispose(); this.mat.dispose(); this.wakes.dispose(); }
 }
 
 // ---- behind a boat -------------------------------------------------------------------------------------------
