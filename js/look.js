@@ -145,6 +145,10 @@ export class Look {
       this.ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.6, thickness: 3.0, scale: 1.15, samples: 12 });
       this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.ao.blendIntensity = 1.0;
+      // the AO pass draws depth with one plain material, so alpha-cut leaves would print their whole cards as dark
+      // squares on the sky; it skips anything tagged userData.noAO (the leafy tree crowns)
+      const ov = this.ao.overrideVisibility.bind(this.ao);
+      this.ao.overrideVisibility = () => { ov(); this.ao.scene.traverse((o) => { if (o.userData.noAO) o.visible = false; }); };
       C.addPass(this.ao);
     }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.86);

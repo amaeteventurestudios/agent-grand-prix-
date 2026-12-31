@@ -287,3 +287,77 @@ export function rocks(spots, lite) {
   const grp = new THREE.Group(); grp.add(rm, fm);
   return grp;
 }
+
+// ---- leafy crowns ------------------------------------------------------------------------------------------------
+// The faceted crowns read as plastic up close. leafy() keeps them as the dense core and covers them in clusters of
+// leaves: small cards with a drawn leaf picture, each tinted from the crown under it, so a tree gets a soft, broken
+// outline that catches the light. leafMaterial() draws them (alpha-tested, one draw call per tree type) and moves the
+// crown in the wind. Only the trees near the track get them; the far ones stay as they were.
+let leafTex = null;
+const OPAQUE_UV = [0.965, 0.965];   // a solid white corner of the leaf picture, for the trunk and the core
+function leafTexture() {
+  if (leafTex) return leafTex;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), R = rng(41);
+  x.fillStyle = '#fff'; x.fillRect(S - 16, 0, 16, 16);   // the opaque corner (canvas top = v 1)
+  for (let i = 0; i < 70; i++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(R()) * S * 0.36, px = S * 0.46 + Math.cos(a) * d, py = S * 0.54 + Math.sin(a) * d;
+    const L = S * (0.07 + R() * 0.05), W = L * (0.38 + R() * 0.12), g = Math.round(150 + R() * 105);
+    x.save(); x.translate(px, py); x.rotate(a + (R() - 0.5) * 1.2);
+    x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(0, 0, L, W, 0, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = `rgba(0,0,0,0.18)`; x.lineWidth = 1.2; x.beginPath(); x.moveTo(-L * 0.9, 0); x.lineTo(L * 0.9, 0); x.stroke();   // the midrib
+    x.restore();
+  }
+  leafTex = new THREE.CanvasTexture(c); leafTex.colorSpace = THREE.SRGBColorSpace; leafTex.anisotropy = 4;
+  return leafTex;
+}
+
+export function leafy(geo, seed = 1, { cards = 240, size = [1.6, 2.6], above = 0.5 } = {}) {
+  const R = rng(seed + 991), p = geo.attributes.position, n = geo.attributes.normal, c = geo.attributes.color;
+  let top = 0; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  const crown = []; for (let i = 0; i < p.count; i++) if (p.getY(i) > top * above) crown.push(i);
+  const uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) uv.set(OPAQUE_UV, i * 2);
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (!crown.length) return geo;
+  const ctr = new THREE.Vector3(); for (const i of crown) ctr.x += p.getX(i), ctr.y += p.getY(i), ctr.z += p.getZ(i); ctr.divideScalar(crown.length);
+  const pos = [], nor = [], col = [], uvs = [], v = new THREE.Vector3(), N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), cc = new THREE.Color();
+  for (let k = 0; k < cards; k++) {
+    const i = crown[Math.floor(R() * crown.length)];
+    N.set(n.getX(i), n.getY(i), n.getZ(i)).normalize();
+    v.set(p.getX(i), p.getY(i), p.getZ(i)).addScaledVector(N, 0.15 + R() * 0.45);
+    // each card leans out of the crown, turned at random about its own axis
+    const face = N.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.3, R() - 0.5).multiplyScalar(1.4)).normalize();
+    A.crossVectors(face, Math.abs(face.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up).normalize(); B.crossVectors(face, A).normalize();
+    const t = R() * Math.PI * 2, s = (size[0] + R() * (size[1] - size[0])) / 2, a2 = A.clone().multiplyScalar(Math.cos(t) * s).addScaledVector(B, Math.sin(t) * s), b2 = B.clone().multiplyScalar(Math.cos(t) * s).addScaledVector(A, -Math.sin(t) * s);
+    const q = [v.clone().sub(a2).sub(b2), v.clone().add(a2).sub(b2), v.clone().add(a2).add(b2), v.clone().sub(a2).add(b2)], quv = [[0, 0], [0.92, 0], [0.92, 0.92], [0, 0.92]];
+    cc.setRGB(c.getX(i), c.getY(i), c.getZ(i)).multiplyScalar(0.8 + R() * 0.45);
+    // light each leaf as part of a round crown (the normal points out from the crown's middle), so no card goes black
+    const rn = v.clone().sub(ctr).normalize().lerp(N, 0.35).normalize();
+    for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(q[j].x, q[j].y, q[j].z); nor.push(rn.x, rn.y, rn.z); col.push(cc.r, cc.g, cc.b); uvs.push(...quv[j]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const base = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'uv']) base.setAttribute(k, geo.attributes[k]);
+  return mergeGeometries([base, g]);
+}
+
+const wind = { value: 0 };
+export function leafMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: leafTexture(), alphaTest: 0.45 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uWind = wind;
+    // both sides of a leaf take the light of its outward normal (no flipping for the back face)
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
+    s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float h = max(transformed.y - 2.5, 0.0) * 0.06; vec3 o = vec3(0.0);
+        #ifdef USE_INSTANCING
+          o = instanceMatrix[3].xyz;
+        #endif
+        float ph = dot(o.xz, vec2(0.071, 0.053));
+        transformed.x += (sin(uWind * 1.3 + ph) * 0.6 + sin(uWind * 3.7 + ph * 2.0 + transformed.y) * 0.25) * h;
+        transformed.z += (cos(uWind * 1.1 + ph * 1.3) * 0.5 + sin(uWind * 4.1 + transformed.x) * 0.2) * h; }`);
+  };
+  m.customProgramCacheKey = () => 'leafy';
+  return m;
+}
+export function windTick(t) { wind.value = t; }
