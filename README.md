@@ -150,7 +150,7 @@ for you. Each player gets 20 messages in 10 minutes and 150 a day. Without a key
 Limits from the platform: 12 outbound messages a minute (the agent keeps to 10 and merges lines),
 15 polls a minute, text up to 4096 characters. Only the agent's creator can chat with it.
 
-**SEO and sharing**: `index.html` (homepage) and `play.html` (game) carry the title, description, canonical URL, Open Graph and X card tags and JSON-LD (`WebSite`, `VideoGame`) in the static HTML. Images in `assets/brand/`: `og-image.jpg` (1200×630 share preview), `agent-grand-prix-thumbnail.jpg` (full 16:9 promo image), icons. `robots.txt`, `sitemap.xml` (update `lastmod` when the page really changes), `llms.txt` (keep it to features that exist) and `site.webmanifest` sit at the root and are copied by `tools/build-site.sh`.
+**SEO and sharing**: `index.html` (homepage) and `play.html` (game) carry the title, description, canonical URL, Open Graph and X card tags and JSON-LD (`WebSite`, `VideoGame`) in the static HTML. The share preview is `home/media/og.jpg` (1200×630). `assets/brand/` holds the icons and the loading-screen picture (`loading.webp`, `loading-sm.webp`, rendered in the game). `robots.txt`, `sitemap.xml` (update `lastmod` when the page really changes), `llms.txt` (keep it to features that exist) and `site.webmanifest` sit at the root and are copied by `tools/build-site.sh`.
 
 ## Server
 
