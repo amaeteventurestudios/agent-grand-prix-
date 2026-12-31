@@ -9,6 +9,7 @@ import { DT, LIFE, tyreLife, fmtLap, fmtTime, rainAt } from './sim.js';
 import { QualiSession, Q_LEN, fmtQ } from './quali.js';
 import { setupRace, dayNumber, dailyVenue, DEFAULT_TEAM, TAKEN_NUMS, trackFor, LENGTHS, raceLaps, useLayout, layoutInUse } from './game.js';
 import { World } from './world.js';
+import { Look } from './look.js';
 import { Ceremony } from './ceremony.js';
 import { Music } from './music.js';
 import { MODELS, loadGLB } from './cars.js';
@@ -65,6 +66,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
+const look = new Look(renderer, { lite });   // contact shadows, glow, surfaces and the film grade (js/look.js; ?look=off for the old picture)
 const camera = new THREE.PerspectiveCamera(45, 1, 0.08, 9000);
 const cams = new Cams(camera, canvas);
 function resize() {
@@ -91,6 +93,7 @@ function loadVenue(venue) {
   if (world) world.dispose();
   world = new (venue.sky && sky ? sky.worldOf(venue) : World)(renderer, venue, trackFor(venue), { lite, car: carModel() });
   cams.setWorld(world);
+  look.attach(world);
   resize();
 }
 
@@ -314,7 +317,7 @@ function frame(now) {
   }
   if (world && R && !G.attract && !G.cere) garageFeed(R);
   if (R && !G.cere) desk?.frame(R, dt);
-  renderer.render(world ? world.scene : new THREE.Scene(), camera);
+  look.render(world ? world.scene : new THREE.Scene(), camera, dt);
   uiT += dt;
   if (uiT > 0.2 && R && !G.attract) { uiT = 0; tick(); }
   if (R && !G.attract && R.done && !G.ended) {
@@ -3848,7 +3851,7 @@ function qualiFrame(dt) {
   if (sel && sel !== G.sel) { G.sel = sel; }
   world.update(Q, Q.done ? 1 : clamp(Q.acc / DT, 0, 1), dt, camera, G.sel, ['you-0', 'you-1'], true, { speed: G.qsSpeed, focus: cams.look, showRing: !!G.sel });
   cams.update(dt, G.sel);
-  renderer.render(world.scene, camera);
+  look.render(world.scene, camera, dt);
   G.qsUI = (G.qsUI || 0) + dt; if (G.qsUI > 0.2) { G.qsUI = 0; qualiUI(); }
 }
 const Q_STATUS = { garage: 'In the garage', out: 'Out lap', flying: 'Flying lap', in: 'In lap', done: 'Lap done' };
