@@ -65,7 +65,9 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
         uniform vec3 uTop, uHor, uGlass, uGlass2, uNeon, uNeon2, uSunDir, uSunC; uniform float uNight, uLit;
         varying vec4 vFac; varying vec3 vFW; varying vec3 vFN; varying vec2 vFC; varying float vKS;
         // a hash without sin(), which loses precision on big numbers on some phone GPUs
-        float fHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
+        float fHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+        float fNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(fHash(i), fHash(i + vec2(1, 0)), f.x), mix(fHash(i + vec2(0, 1)), fHash(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec3 N = normalize(vFN);
@@ -73,6 +75,7 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
           // the baked shading (1 where nothing shades the wall)
           float kAO = 1.0;
           ${kit ? '#ifdef USE_MAP\n kAO = texture2D(map, vMapUv).r;\n #endif' : ''}
+          float fBlind = 0.0;
           if (abs(N.y) < 0.5 && style > 0.5) {
             vec3 Tn = normalize(vec3(-N.z, 0.0, N.x));
             float ww = abs(vFac.x), u = dot(vFW, Tn), v = vFW.y - vFac.w;
@@ -90,6 +93,31 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
             } else {
               float wx = step(0.22, f.x) * step(f.x, 0.78), wy = step(0.3, f.y) * step(f.y, 0.86);
               glass = wx * wy;
+              float near = 1.0 - clamp(max(fwidth(u / ww), fwidth(v / vFac.y)) * 6.0, 0.0, 1.0);   // detail only up close
+              float hw = fHash(cell + face * 5.3);
+              if (style < 2.5 && v < vFac.y * 2.0 && ${kit ? 'false' : 'true'}) {
+                // the ground floor of the town (the wall starts a metre below the ground): a shop front 2.6 m tall with a
+                // striped awning over it, then plain wall up to the first row of windows
+                float sx = step(0.07, f.x) * step(f.x, 0.93);
+                glass = sx * step(1.15, v) * step(v, 3.6);
+                float awn = sx * step(3.6, v) * step(v, 4.3);
+                f.y = (v - 1.15) / 3.2;
+                vec3 ac = hw < 0.33 ? vec3(0.72, 0.16, 0.14) : hw < 0.66 ? vec3(0.12, 0.38, 0.62) : vec3(0.16, 0.48, 0.28);
+                ac = mix(ac, vec3(0.93, 0.92, 0.88), step(0.5, fract(f.x * 7.0)) * step(0.5, fHash(vec2(face, 3.0))));
+                diffuseColor.rgb = mix(diffuseColor.rgb, ac, awn * near);
+                diffuseColor.rgb *= 1.0 - 0.35 * sx * step(3.2, v) * step(v, 3.6) * near;   // its shadow on the glass
+                fBlind = 0.0;
+              } else {
+                // a frame round each window, a sill with its shadow, and the lintel's shadow inside the top of the pane
+                float fx = step(0.19, f.x) * step(f.x, 0.81), frame = fx * step(0.27, f.y) * step(f.y, 0.89) - glass;
+                float sill = fx * step(0.245, f.y) * step(f.y, 0.3), under = fx * step(0.19, f.y) * step(f.y, 0.245);
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.93, 0.9), clamp(frame + sill, 0.0, 1.0) * 0.85 * near);
+                diffuseColor.rgb *= 1.0 - 0.28 * under * near;
+                // the recess: the reveal on one side and under the lintel stays in shade
+                glass *= 1.0 - 0.5 * (step(f.x, 0.27) + step(0.82, f.y)) * near;
+                // blinds and curtains drawn part way, a pale colour behind the glass
+                fBlind = step(0.45, hw) * step(mix(0.82, 0.45, fract(hw * 7.0)), f.y) * near;
+              }
             }
             // far away the grid gets finer than a pixel: fade it to its average so it doesn't shimmer
             vec2 fw = fwidth(vec2(u / ww, v / vFac.y));
@@ -107,15 +135,36 @@ export function facadeMaterial(pal, { glass = '#2c4a66', glass2 = glass, lit = 0
             vec3 sky = mix(uHor, uTop, smoothstep(0.0, 0.6, R.y));
             sky = mix(mix(uHor, uTop, 0.6) * 0.5 + uGlass * 0.25, sky, smoothstep(-0.15, 0.05, R.y));
             float fres = 0.25 + 0.75 * pow(1.0 - abs(dot(V, N)), 3.0);
+            // punched windows in a wall sit back in a recess and show a dim room: much less sky, more depth
+            float punched = step(1.5, style) * step(style, 2.5);
+            fres *= 1.0 - 0.55 * punched;
             // the kit's panes come in runs of four along a floor, so a tower reads as glass, not a mosaic
             vec2 pane = ${kit ? 'vec2(floor(cell.x / 4.0), cell.y)' : 'cell'};
             float jitter = fHash(pane + face * 7.13);
             // the kit's panes vary less: from across the water the city reads calmer
             vec3 tint = mix(uGlass, uGlass2, tk) * (${kit ? '0.88 + 0.24' : '0.75 + 0.5'} * jitter);
+            ${kit ? '' : `// curtain-wall towers differ from one another: some are deep blue, some smoked grey, some bronze or green
+            if (style < 1.5 || (style > 3.5 && style < 4.5)) {
+              float hb = fHash(floor(vFC * 0.5) + 0.37);
+              vec3 alt = hb < 0.3 ? vec3(0.16, 0.18, 0.21) : hb < 0.5 ? vec3(0.45, 0.33, 0.2) : hb < 0.65 ? vec3(0.2, 0.42, 0.4) : mix(uGlass, uGlass2, tk);
+              tint = alt * (0.75 + 0.5 * jitter);
+            }`}
             vec3 g = tint * 0.22;
+            // the wall weathers: soft patches in the plaster, rain streaks below the windows, dirt along the foot
+            {
+              float plaster = 0.93 + 0.12 * fNoise(vec2(u, v) * 0.18 + face) + 0.05 * (fNoise(vec2(u, v) * 1.3) - 0.5) * (1.0 - aa);
+              float streak = step(0.22, f.x) * step(f.x, 0.78) * smoothstep(0.3, 0.0, f.y) * fNoise(vec2(u * 3.0, face)) * (style > 1.5 && style < 2.5 ? 1.0 : 0.4);
+              float foot = 1.0 - smoothstep(0.0, 1.6, v);
+              diffuseColor.rgb *= plaster * (1.0 - 0.16 * streak * (1.0 - aa)) * (1.0 - 0.25 * foot);
+            }
+            g = mix(g, g * 0.55, step(0.8, f.y) * step(style, 2.5) * step(1.5, style));   // the lintel shades the top of the pane
             diffuseColor.rgb = mix(diffuseColor.rgb, g, glass);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.82, 0.74) * (0.8 + 0.3 * fract(jitter * 13.0)), glass * fBlind * 0.85);
+            glass *= 1.0 - 0.6 * fBlind;
             // reflections are a little patchy, as real panes are never quite flat
             float wob = ${kit ? '0.93 + 0.14' : '0.85 + 0.3'} * fHash(pane + vec2(face, 1.0));
+            // low floors mirror the streets and trees round them, not the sky: darker toward the ground
+            wob *= 0.6 + 0.4 * smoothstep(2.0, 40.0, v);
             totalEmissiveRadiance += glass * (sky * fres * wob * (0.95 - 0.55 * uNight) + tint * 0.2) * mix(0.55, 1.0, kAO);
             // the sun caught in the glass: a soft glint, stronger at a low sun
             totalEmissiveRadiance += glass * uSunC * wob * (0.9 * pow(max(dot(R, uSunDir), 0.0), 60.0) + 0.12 * pow(max(dot(R, uSunDir), 0.0), 6.0)) * kAO;
