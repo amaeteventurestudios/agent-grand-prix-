@@ -361,7 +361,7 @@ export class World {
     tex.repeat.set(1, size / 26); tex.center.set(0.5, 0.5); tex.rotation = Math.atan2(this.T.tz[0], this.T.tx[0]);
     tex.anisotropy = 4;
     const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }));
-    ground.receiveShadow = true;
+    ground.receiveShadow = true; ground.userData.surface = 'grass';   // js/look.js draws the grass and sand on it
     ground.position.y = -0.05;
     this.scene.add(ground);
   }
@@ -378,8 +378,8 @@ export class World {
     const trackG = ribbon(T, 0, L, -h, h, 0.03, (s, n) => cc.copy(asphalt).multiplyScalar(0.96 + ((n * 7919) % 11) / 260), 2);
     this.trackMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: '#202020', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const runM = new THREE.Mesh(runG, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    runM.position.y = 0.0; runM.receiveShadow = true;
-    const trackM = new THREE.Mesh(trackG, this.trackMat); trackM.receiveShadow = true;
+    runM.position.y = 0.0; runM.receiveShadow = true; runM.userData.surface = 'grass';
+    const trackM = new THREE.Mesh(trackG, this.trackMat); trackM.receiveShadow = true; trackM.userData.surface = 'asphalt';
     // white edge lines, kerbs, start line, grid boxes
     const white = col('#f2f2f2'), red = col('#d8262c');
     const lines = [ribbon(T, 0, L, h - 0.55, h - 0.25, 0.05, () => white, 4), ribbon(T, 0, L, -h + 0.25, -h + 0.55, 0.05, () => white, 4)];
